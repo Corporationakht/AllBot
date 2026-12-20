@@ -1,0 +1,210 @@
+openapi: 3.0.3
+info:
+  title: AllBot Public API
+  version: 1.0.0
+  description: |
+    Call your own AllBot server from scripts and other apps.
+    Create a token in the AllBot UI (🔌 API & webhooks); it is shown once
+    and only its SHA-256 hash is stored. Send it as a Bearer token.
+    Tokens act as a team *member*: private bots stay hidden, and sensitive
+    chat messages pause for approval in the UI (HTTP 202).
+    Outbound webhooks are POSTed as `{event, at, data}` JSON with headers
+    `x-allbot-event`, `x-allbot-delivery`, and
+    `x-allbot-signature: sha256=HMAC_SHA256(secret, rawBody)`.
+servers:
+  - url: http://127.0.0.1:8787
+    description: Your AllBot server (default local address)
+security:
+  - bearerToken: []
+paths:
+  /api/v1/bots:
+    get:
+      summary: List bots visible to the token
+      operationId: listBots
+      description: Requires scope `bots:read`.
+      responses:
+        '200':
+          description: Bot list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Bot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/chat:
+    post:
+      summary: Send one message to a bot and get the full reply (non-streaming)
+      operationId: chat
+      description: |
+        Requires scope `chat:write`. The exchange is saved to the bot's
+        history. Sensitive messages (send/post/delete/pay/…) return 202
+        and wait for approval in the AllBot UI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                botId: { type: string, default: chief, example: research }
+                message: { type: string, example: 'Ringkas berita AI hari ini' }
+      responses:
+        '200':
+          description: Bot reply
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  botId: { type: string }
+                  text: { type: string }
+        '202':
+          description: Approval required before this sensitive action runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  approvalRequired: { type: boolean, example: true }
+                  approval: { $ref: '#/components/schemas/Approval' }
+                  note: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/tasks:
+    get:
+      summary: List scheduled tasks
+      operationId: listTasks
+      description: Requires scope `tasks:read`.
+      responses:
+        '200':
+          description: Scheduled tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Create a scheduled task
+      operationId: createTask
+      description: Requires scope `tasks:write`. Fires `task.created` webhook.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                name: { type: string, example: 'Rencana pagi' }
+                botId: { type: string, default: chief }
+                prompt: { type: string, example: 'Buat rencana hari ini' }
+                kind: { type: string, enum: [daily, weekly, interval], default: daily }
+                time: { type: string, example: '08:00', description: 'HH:MM server local time (daily/weekly)' }
+                weekday: { type: integer, minimum: 0, maximum: 6, description: '0=Sunday (weekly)' }
+                everyMinutes: { type: integer, minimum: 1, description: 'Interval kind only' }
+                enabled: { type: boolean, default: true }
+      responses:
+        '201':
+          description: Created task
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/tasks/{id}/run:
+    post:
+      summary: Run a scheduled task now
+      operationId: runTask
+      description: Requires scope `tasks:write`. Fires `task.completed` webhook.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Task result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                  text: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: 'AllBot API token, format `abt_…`, with scopes bots:read / chat:write / tasks:read / tasks:write'
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid API token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Token lacks the required scope
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Bot or task not found (or not visible to the token)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    Bot:
+      type: object
+      properties:
+        id: { type: string, example: chief }
+        name: { type: string, example: Chief }
+        emoji: { type: string }
+        icon: { type: string }
+        engine: { type: string, example: claude-code }
+        engineName: { type: string }
+        model: { type: string, nullable: true }
+        role: { type: string }
+        workspace: { type: string }
+    Task:
+      type: object
+      properties:
+        id: { type: string, example: sch_ab12cd34 }
+        name: { type: string }
+        botId: { type: string }
+        prompt: { type: string }
+        kind: { type: string, enum: [daily, weekly, interval] }
+        time: { type: string }
+        weekday: { type: integer }
+        everyMinutes: { type: integer }
+        enabled: { type: boolean }
+        lastRunAt: { type: string, nullable: true, format: date-time }
+        nextRunAt: { type: string, nullable: true, format: date-time }
+    Approval:
+      type: object
+      properties:
+        id: { type: string }
+        botId: { type: string }
+        action: { type: string }
+        status: { type: string, enum: [pending, approved, rejected] }
+        at: { type: string, format: date-time }

@@ -10,10 +10,18 @@ import java.util.*;
 import java.util.zip.GZIPInputStream;
 /**
  * Local terminal bridge: PRoot (bundled native lib, arm64) + Alpine rootfs
- * downloaded on first setup from dl-cdn.alpinelinux.org with SHA-256 check.
- * Official provider CLIs are installed by the user inside this rootfs and
- * logged in through their own official flows, on this phone only.
- * AllBot chat is a friendly UI on top of those local CLIs.
+ * BUNDLED in the APK as assets/rootfs.tar.gz (Alpine + Node.js + the CLIs
+ * whose licenses allow redistribution: Codex and Gemini CLI under
+ * Apache-2.0, GitHub Copilot unmodified under its bundled-redistribution
+ * grant). First launch extracts that asset locally — no setup download —
+ * and the user goes straight to the official provider login (Google /
+ * email / device code) behind the friendly AllBot UI.
+ * CLIs without a redistribution grant (Claude Code, Antigravity, Grok,
+ * Muse) are never bundled; tapping connect downloads them from the
+ * provider's official source into this rootfs, then opens official login.
+ * If a dev build has no bundled asset, setup falls back to downloading
+ * Alpine from dl-cdn.alpinelinux.org with SHA-256 check + apk add Node.
+ * Everything runs and stays on this phone only.
  */
 public class LocalTerm {
   public interface Sink { void onChunk(String t); }
@@ -21,10 +29,15 @@ public class LocalTerm {
   volatile Process currentProc;
   public void cancelCurrent(){ Process p=currentProc; if(p!=null) p.destroyForcibly(); }
   public static class Cli {
-    public final String id,label,emoji,bin,install,login,note;
+    public final String id,label,emoji,bin,install,login,note,license;
     public final int color,sizeMb;
-    Cli(String i,String l,String e,String b,String ins,String log,String n,int col,int mb){
-      id=i;label=l;emoji=e;bin=b;install=ins;login=log;note=n;color=col;sizeMb=mb; }
+    /** True when the CLI ships inside the APK rootfs (license allows it):
+     *  connect goes straight to official login, nothing is downloaded. */
+    public final boolean bundled;
+    Cli(String i,String l,String e,String b,String ins,String log,String n,int col,int mb,
+        boolean bun,String lic){
+      id=i;label=l;emoji=e;bin=b;install=ins;login=log;note=n;color=col;sizeMb=mb;
+      bundled=bun;license=lic; }
     public String[] headless(String prompt,String model){
       switch(id){
         case "claude": return model.isEmpty()
@@ -45,25 +58,25 @@ public class LocalTerm {
   public static final Cli[] CLIS={
     new Cli("claude","Claude Code","🟠","claude",
       "npm install -g --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code","claude",
-      "Login langganan Claude Pro/Max/Ultra di browser resmi Anthropic.",0xFFD97757,400),
+      "Login langganan Claude Pro/Max/Ultra di browser resmi Anthropic. Lisensi Anthropic tidak mengizinkan bundel, jadi CLI resmi diunduh sekali saat hubungkan.",0xFFD97757,400,false,"Proprietary (Anthropic) — tidak dibundel"),
     new Cli("codex","Codex (ChatGPT)","🟢","codex",
       "npm install -g --no-audit --no-fund --loglevel=error @openai/codex","codex login --device-auth",
-      "Login ChatGPT resmi OpenAI pakai kode perangkat.",0xFF10A37F,150),
+      "Sudah terbundel di APK. Login ChatGPT resmi OpenAI pakai kode perangkat — tanpa unduh.",0xFF10A37F,150,true,"Apache-2.0"),
     new Cli("antigravity","Gemini / Antigravity","🔵","agy",
       "curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh && bash /tmp/agy-install.sh","agy",
-      "Login Google resmi untuk Gemini.",0xFF4285F4,110),
+      "Login Google resmi untuk Gemini. Lisensi Google tidak mengizinkan bundel binary agy, jadi diunduh resmi sekali saat hubungkan.",0xFF4285F4,110,false,"Proprietary (Google) — tidak dibundel"),
     new Cli("gemini","Gemini CLI","💎","gemini",
       "npm install -g --no-audit --no-fund --loglevel=error @google/gemini-cli","gemini",
-      "Untuk akun Code Assist / API berbayar. Langganan konsumen pindah ke Antigravity.",0xFF8E75B2,105),
+      "Sudah terbundel di APK. Untuk akun Code Assist / API berbayar; langganan konsumen pindah ke Antigravity.",0xFF8E75B2,105,true,"Apache-2.0"),
     new Cli("copilot","GitHub Copilot","🐙","copilot",
       "npm install -g --no-audit --no-fund --loglevel=error @github/copilot","copilot login --device-code",
-      "Login GitHub resmi pakai kode perangkat.",0xFF24292F,170),
+      "Sudah terbundel utuh di APK (lisensinya mengizinkan bundel dalam aplikasi). Login GitHub resmi pakai kode perangkat — tanpa unduh.",0xFF24292F,170,true,"GitHub Copilot CLI License (bundel utuh diizinkan)"),
     new Cli("grok","Grok Build","⚫","grok",
       "curl -fsSL https://x.ai/cli/unified/install.sh -o /tmp/grok-install.sh && bash /tmp/grok-install.sh","grok login --device-auth",
-      "⚠️ Grok resmi butuh glibc; kemungkinan gagal di Alpine.",0xFF000000,120),
+      "⚠️ Grok resmi butuh glibc; kemungkinan gagal di Alpine. Tidak dibundel (lisensi xAI).",0xFF000000,120,false,"Proprietary (xAI) — tidak dibundel"),
     new Cli("muse","Muse","🟣","muse",
       "curl -fsSL https://dev.meta.ai/install.sh -o /tmp/muse-install.sh && bash /tmp/muse-install.sh","muse",
-      "⚠️ Eksperimental; sandbox Muse bisa gagal di Alpine.",0xFF0082FB,120),
+      "⚠️ Eksperimental; sandbox Muse bisa gagal di Alpine. Tidak dibundel (lisensi Meta).",0xFF0082FB,120,false,"Proprietary (Meta) — tidak dibundel"),
   };
   public static Cli byId(String id){ for(Cli c:CLIS) if(c.id.equals(id))return c; return null; }
 
@@ -86,12 +99,58 @@ public class LocalTerm {
   String nativeDir(){ return ctx.getApplicationInfo().nativeLibraryDir; }
   public boolean prootBundled(){ return new File(nativeDir(),"libproot.so").exists(); }
 
-  /** Setup wizard step 1: download + verify + extract Alpine, then apk add Node etc. */
+  /** Version of the rootfs asset bundled in this APK, or "" if none. */
+  public String bundledVersion(){
+    try(InputStream in=ctx.getAssets().open("rootfs-manifest.txt")){
+      String text=new String(in.readAllBytes(),StandardCharsets.UTF_8);
+      for(String line:text.split("\n"))
+        if(line.startsWith("version=")) return line.substring(8).trim();
+    }catch(Exception ignored){}
+    return ""; }
+  public boolean hasBundledRootfs(){ return !bundledVersion().isEmpty(); }
+  File bundledMarker(){ return new File(base(),"bundled-version"); }
+  public boolean bundledUpToDate(){
+    if(!hasBundledRootfs()||!ready()) return false;
+    try{ return bundledVersion().equals(new String(
+      java.nio.file.Files.readAllBytes(bundledMarker().toPath()),
+      StandardCharsets.UTF_8).trim());
+    }catch(Exception e){ return false; } }
+  /** True when this CLI's binary already exists in the local rootfs. */
+  public boolean cliBinaryExists(Cli c){
+    return new File(rootfs(),"usr/local/bin/"+c.bin).exists()
+        || new File(rootfs(),"usr/bin/"+c.bin).exists(); }
+
+  /** Make the local terminal ready. Bundled APK: extract the rootfs asset
+   *  locally (no download). Dev build without asset: download fallback. */
   public void setup(Sink log) throws Exception { setup(log,null); }
   public void setup(Sink log,Progress prog) throws Exception {
     if(!supported()) throw new Exception("Terminal lokal AllBot saat ini hanya untuk HP arm64 (arm64-v8a). HP ini: "
       +Arrays.toString(Build.SUPPORTED_ABIS));
     if(!prootBundled()) throw new Exception("Binary PRoot tidak ada di APK ini (nativeLibraryDir kosong).");
+    if(hasBundledRootfs()){ setupBundled(log,prog); return; }
+    setupDownload(log,prog); }
+  void setupBundled(Sink log,Progress prog) throws Exception {
+    if(bundledUpToDate()){ if(prog!=null)prog.on("Terminal lokal sudah siap",100);
+      log.onChunk("Terminal lokal sudah siap, tidak ada yang diunduh.\n"); return; }
+    long free=freeBytes();
+    if(!ready()&&free>0&&free<1300L*1024*1024)
+      throw new Exception("Ruang kosong kurang dari ~1,3 GB untuk terminal lokal terbundel (Alpine + Node + Codex/Gemini/Copilot). Kosongkan ruang dulu, lalu coba lagi.");
+    if(prog!=null)prog.on("Menyiapkan terminal lokal dari APK (tanpa unduh)",2);
+    log.onChunk("Mengekstrak Alpine + Node.js + Codex/Gemini/Copilot dari dalam APK…\n");
+    long total=-1;
+    try{ total=ctx.getAssets().openFd("rootfs.tar.gz").getLength(); }catch(Exception ignored){}
+    rootfs().mkdirs(); home().mkdirs();
+    try(InputStream in=new BufferedInputStream(ctx.getAssets().open("rootfs.tar.gz"),1<<16)){
+      extractTarGz(in,rootfs(),total,prog); }
+    writeFile(new File(rootfs(),"etc/resolv.conf"),"nameserver 1.1.1.1\nnameserver 8.8.8.8\n");
+    home().mkdirs();
+    if(!ready()) throw new Exception("Ekstrak rootfs terbundel selesai tapi Node tidak ditemukan. Coba lagi, atau laporkan bug ini.");
+    base().mkdirs(); writeFile(bundledMarker(),bundledVersion()+"\n");
+    if(prog!=null)prog.on("Terminal lokal siap — langsung login",100);
+    log.onChunk("\n✅ Terminal lokal siap tanpa unduh. Node: ");
+    runShell("node --version && codex --version 2>/dev/null | head -1 && gemini --version 2>/dev/null | head -1 && copilot --version 2>/dev/null | head -1",
+      null,log,60_000); }
+  void setupDownload(Sink log,Progress prog) throws Exception {
     long free=freeBytes();
     if(free>0&&free<700L*1024*1024) throw new Exception("Ruang kosong kurang dari ~700 MB. Kosongkan ruang dulu, lalu coba lagi.");
     if(ready()){ if(prog!=null)prog.on("Terminal lokal sudah siap",100); log.onChunk("Terminal lokal sudah siap, tidak ada yang diunduh.\n"); return; }
@@ -106,7 +165,7 @@ public class LocalTerm {
         throw new Exception("Checksum Alpine tidak cocok, unduhan dibuang. Coba lagi dengan koneksi stabil."); }
       if(prog!=null)prog.on("Mengekstrak Linux lokal",35);
       log.onChunk("Checksum SHA-256 cocok. Mengekstrak rootfs ke penyimpanan aplikasi…\n");
-      rootfs().mkdirs(); extractTarGz(tar,rootfs()); tar.delete();
+      rootfs().mkdirs(); try(InputStream in=new BufferedInputStream(new FileInputStream(tar))){ extractTarGz(in,rootfs(),tar.length(),null); } tar.delete();
       writeFile(new File(rootfs(),"etc/resolv.conf"),"nameserver 1.1.1.1\nnameserver 8.8.8.8\n");
       home().mkdirs();
     } else log.onChunk("Rootfs Alpine sudah ada.\n");
@@ -145,11 +204,24 @@ public class LocalTerm {
     f.getParentFile().mkdirs();
     try(OutputStream o=new FileOutputStream(f)){ o.write(text.getBytes(StandardCharsets.UTF_8)); }
   }
-  /** Minimal ustar extractor: files, dirs, symlinks, hardlinks-as-copies. */
-  static void extractTarGz(File tar,File dest) throws Exception {
+  /** Counting wrapper so extraction progress follows compressed bytes. */
+  static class Counting extends FilterInputStream {
+    long count; Counting(InputStream in){ super(in); }
+    public int read() throws IOException { int r=super.read(); if(r>=0)count++; return r; }
+    public int read(byte[] b,int o,int l) throws IOException {
+      int r=super.read(b,o,l); if(r>0)count+=r; return r; }
+    public long skip(long n) throws IOException {
+      long r=super.skip(n); count+=r; return r; } }
+  /** Tar extractor: files, dirs, symlinks, hardlinks-as-copies, plus
+   *  pax ('x' path=) and GNU longname ('L'/'K') headers so deep
+   *  node_modules paths survive. Path traversal is rejected. */
+  static void extractTarGz(InputStream rawGz,File dest,long totalBytes,Progress prog) throws Exception {
     String destPath=dest.getCanonicalPath();
-    try(InputStream in=new GZIPInputStream(new BufferedInputStream(new FileInputStream(tar)))){
+    Counting counting=new Counting(rawGz);
+    int lastPct=-1;
+    try(InputStream in=new GZIPInputStream(counting,1<<16)){
       byte[] h=new byte[512];
+      String longName=null,longLink=null;
       while(true){
         int read=readFully(in,h); if(read<512) break;
         if(h[0]==0) break;
@@ -158,31 +230,66 @@ public class LocalTerm {
         if(!prefix.isEmpty()) name=prefix+"/"+name;
         long size=tarNum(h,124,12); int mode=(int)tarNum(h,100,8);
         char type=(char)h[156]; String link=tarStr(h,157,100);
+        if(type=='x'||type=='g'){ // pax extended header
+          byte[] data=readN(in,size); skipPad(in,size);
+          if(type=='x'){ String text=new String(data,StandardCharsets.UTF_8);
+            for(String rec:text.split("\n")){
+              int sp=rec.indexOf(' '); if(sp<0)continue;
+              String kv=rec.substring(sp+1);
+              if(kv.startsWith("path=")) longName=kv.substring(5);
+              if(kv.startsWith("linkpath=")) longLink=kv.substring(9); } }
+          continue; }
+        if(type=='L'||type=='K'){ // GNU long name/link
+          byte[] data=readN(in,size); skipPad(in,size);
+          String text=new String(data,StandardCharsets.UTF_8).replace("\0","");
+          if(type=='L') longName=text; else longLink=text;
+          continue; }
+        if(longName!=null){ name=longName; longName=null; }
+        if(longLink!=null){ link=longLink; longLink=null; }
         File out=new File(dest,name);
         if(!out.getCanonicalPath().startsWith(destPath)) throw new Exception("Arsip tidak aman: "+name);
+        boolean consumed=false;
         if(type=='5'){ out.mkdirs(); }
         else if(type=='2'){ out.getParentFile().mkdirs(); out.delete();
           try{ java.nio.file.Files.createSymbolicLink(out.toPath(),
             java.nio.file.Paths.get(link)); }catch(Exception ignored){} }
-        else if(type=='1'){ out.getParentFile().mkdirs();
+        else if(type=='1'){ out.getParentFile().mkdirs(); out.delete();
           File src=new File(dest,link);
           if(src.exists()){ try(InputStream i2=new FileInputStream(src);
             OutputStream o2=new FileOutputStream(out)){ i2.transferTo(o2); } } }
         else if(type=='0'||type=='\0'){ out.getParentFile().mkdirs();
+          if(out.exists()&&out.isDirectory()) deleteTree(out);
           try(OutputStream o=new FileOutputStream(out)){
             long left=size; byte[] buf=new byte[65536];
             while(left>0){ int n=in.read(buf,0,(int)Math.min(buf.length,left));
               if(n<0)break; o.write(buf,0,n); left-=n; } }
           if((mode&0111)!=0) out.setExecutable(true,false);
-          size=0; // already consumed
+          consumed=true;
         }
-        long skip=((size+511)/512)*512-size;
-        if(type!='0'&&type!='\0') skip=((size+511)/512)*512;
-        long skipped=0; while(skipped<skip){ long s=in.skip(skip-skipped);
-          if(s<=0){ if(in.read()<0)break; s=1; } skipped+=s; }
+        if(!consumed&&size>0){ long skip=((size+511)/512)*512;
+          long skipped=0; while(skipped<skip){ long sk=in.skip(skip-skipped);
+            if(sk<=0){ if(in.read()<0)break; sk=1; } skipped+=sk; } }
+        else skipPad(in,size);
+        if(prog!=null&&totalBytes>0){
+          int pct=2+(int)Math.min(96,counting.count*96/totalBytes);
+          if(pct>lastPct){ lastPct=pct;
+            prog.on("Menyiapkan terminal lokal dari APK (tanpa unduh)",pct); } }
       }
     }
   }
+  static byte[] readN(InputStream in,long size) throws Exception {
+    ByteArrayOutputStream o=new ByteArrayOutputStream();
+    long left=size; byte[] buf=new byte[8192];
+    while(left>0){ int n=in.read(buf,0,(int)Math.min(buf.length,left));
+      if(n<0)break; o.write(buf,0,n); left-=n; }
+    return o.toByteArray(); }
+  static void skipPad(InputStream in,long size) throws Exception {
+    long skip=((size+511)/512)*512-size;
+    long skipped=0; while(skipped<skip){ long sk=in.skip(skip-skipped);
+      if(sk<=0){ if(in.read()<0)break; sk=1; } skipped+=sk; } }
+  static void deleteTree(File f){
+    File[] kids=f.listFiles(); if(kids!=null) for(File k:kids) deleteTree(k);
+    f.delete(); }
   static int readFully(InputStream in,byte[] b) throws Exception {
     int off=0; while(off<b.length){ int n=in.read(b,off,b.length-off);
       if(n<0)break; off+=n; } return off;
@@ -314,7 +421,10 @@ public class LocalTerm {
     return out;
   }
   public void installCli(Cli cli,Sink log,Progress prog) throws Exception {
-    if(prog!=null)prog.on("Mengunduh & memasang "+cli.label+" (~"+cli.sizeMb+" MB)",10);
+    if(cli.bundled){ setup(log,prog);
+      if(!cliBinaryExists(cli)) throw new Exception(cli.label+" terbundel tidak ditemukan setelah ekstrak. Laporkan bug ini.");
+      return; }
+    if(prog!=null)prog.on("Mengunduh resmi & memasang "+cli.label+" (~"+cli.sizeMb+" MB)",10);
     int rc=runShell(cli.install,null,log,20*60_000);
     if(rc!=0)throw new Exception("Pemasangan "+cli.label+" gagal (kode "+rc+"). Periksa koneksi lalu coba lagi.");
     if(prog!=null)prog.on(cli.label+" terpasang",70);

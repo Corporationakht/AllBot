@@ -13,6 +13,18 @@ Release notes for a new version can be drafted from git history with
 
 ### Added
 
+- Android APK 0.6.0 is now **siap pakai**: the local terminal ships inside
+  the APK (`android/make-rootfs.sh` builds the bundled rootfs asset:
+  Alpine aarch64 + Node.js + Muse and Gemini CLI under Apache-2.0 +
+  GitHub Copilot CLI unmodified under its bundled-redistribution grant).
+  First launch extracts it locally with progress — no setup download —
+  and bundled providers go straight to the official Google/email/device
+  login. Claude Code, Antigravity, Grok, and Muse have no redistribution
+  grant, so they stay one-tap official downloads (see
+  `android/licenses/NOTICE.md`). Default bots remain Chief + Research
+  with a ＋ Custom bot button; a successful login auto-points them at
+  that CLI.
+
 - Install skills from GitHub: paste `owner/repo` or a repo/subfolder URL
   in the 🎒 Skills dialog, pick from multi-skill repos, update/remove
   installed skills. Archives are validated (size/file limits, no path

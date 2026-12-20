@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build the AllBot debug APK. Needs JDK 17 + Android SDK (platform 34).
+# For the siap-pakai APK run ./make-rootfs.sh first (bundled rootfs asset).
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${ANDROID_HOME:=$HOME/android-sdk}"

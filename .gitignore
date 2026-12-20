@@ -12,3 +12,5 @@ android/local.properties
 data/allbot-store.json
 skills-installed/
 desktop/dist/
+android/app/src/main/assets/rootfs.tar.gz
+android/app/src/main/assets/rootfs-manifest.txt

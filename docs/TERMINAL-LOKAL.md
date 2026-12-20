@@ -1,4 +1,4 @@
-# Terminal lokal di HP (APK eksperimental, sejak 0.4.0)
+# Terminal lokal di HP (APK eksperimental, sejak 0.4.0; terbundel sejak 0.6.0)
 
 > **Status: eksperimental.** Jalur utama AllBot adalah server + web/PWA
 > dengan CLI resmi login lokal di mesin server pengguna — lihat
@@ -16,15 +16,21 @@ pengguna memakai HP, RAM, penyimpanan, dan akunnya sendiri.
 
 ## Pengalaman pengguna (login tidak terasa seperti terminal)
 
-1. Buka **🔑 Akun AI**.
-2. Sekali saja: **Siapkan terminal lokal** (unduhan di bawah).
-3. Pilih provider, ketuk **Hubungkan …** (tombol besar).
-4. AllBot memasang CLI resmi provider di belakang layar, lalu membuka
-   login resminya. Pengguna login seperti biasa — **via Google, email,
-   atau akun lain** — di situs resmi provider (atau memasukkan kode
-   perangkat yang ditampilkan).
+1. Install APK, buka AllBot. Terminal lokal **sudah terbundel di dalam
+   APK** dan diekstrak lokal sekali di belakang layar (tanpa unduh setup).
+   Bot bawaan hanya **Chief** + **Research**, plus tombol **＋ Custom bot**.
+2. Buka **🔑 Akun AI**, pilih provider, ketuk **Login …** (tombol besar).
+3. Untuk CLI terbundel (Codex, Gemini CLI, Copilot) login resmi langsung
+   dibuka. Untuk CLI yang lisensinya melarang bundel (Claude Code,
+   Antigravity, Grok, Muse), AllBot mengunduhnya sekali dari sumber
+   resmi provider, lalu membuka login resminya.
+4. Pengguna login seperti biasa — **via Google, email, atau akun lain** —
+   di situs resmi provider (atau memasukkan kode perangkat yang
+   ditampilkan). Sesudah login berhasil, Chief/Research otomatis
+   diarahkan ke CLI itu bila belum terkonfigurasi lebih baik.
 5. Kembali ke AllBot: status dibaca dari CLI lokal (terpasang / sudah
-   login). Arahkan bot ke mode **CLI resmi … (HP ini)** dan chat.
+   login) dan Chief/Research otomatis memakai CLI yang baru login.
+   Bot custom bisa diarahkan manual ke mode **CLI resmi … (HP ini)**.
    Prompt dikirim ke CLI lokal, jawaban streaming ke bubble chat,
    folder kerja per bot ada di penyimpanan aplikasi (`/workspace`).
 
@@ -37,31 +43,43 @@ opsional)** untuk yang mau melihat ke dalam. Itu bukan jalur utama.
   (`libproot.so` + loader + dependensi, lihat `android/licenses/NOTICE.md`).
   Android modern hanya mengizinkan eksekusi binary dari
   `nativeLibraryDir`, jadi PRoot harus dibundel; ukurannya ~360 KB.
-- Setup pertama mengunduh **Alpine Linux 3.24.4 minirootfs aarch64**
-  (~3,8 MB) dari `dl-cdn.alpinelinux.org`, memverifikasi **SHA-256**
-  yang dipin di kode, mengekstrak ke penyimpanan aplikasi, lalu
-  `apk add nodejs npm git bash curl ca-certificates ripgrep bubblewrap
-  libssl3 libcrypto3 libgcc` (puluhan MB, sekali saja).
-- CLI provider **tidak dibundel**. Pengguna memasangnya dari sumber
-  resmi (npm resmi / installer resmi provider) di dalam rootfs HP-nya.
+- APK membundel **rootfs siap pakai** sebagai aset
+  (`assets/rootfs.tar.gz`, dibangun `android/make-rootfs.sh`):
+  **Alpine Linux 3.24.4 aarch64 + Node.js 24/npm + git/bash/curl/dll**
+  dan CLI yang lisensinya mengizinkan redistribusi — **Muse**
+  (Apache-2.0), **Gemini CLI** (Apache-2.0), dan **GitHub Copilot CLI**
+  utuh (lisensinya mengizinkan bundel utuh di dalam aplikasi yang lebih
+  besar, salinan lisensi dipertahankan). Daftar paket + lisensi ada di
+  `android/licenses/NOTICE.md` dan di dalam rootfs
+  (`usr/share/allbot/BUNDLED.md`). Buka pertama mengekstrak aset ini
+  lokal dengan progres persen; tidak ada unduhan setup.
+- CLI tanpa izin redistribusi **tidak dibundel**: Claude Code
+  (Anthropic, all rights reserved), Antigravity `agy` (Google), Grok
+  Build (xAI), Muse (Meta). Jalur sah terdekat: ketuk hubungkan →
+  unduh sekali dari sumber resmi (npm/installer provider) ke rootfs
+  HP pengguna → login resmi. Itu satu-satunya unduhan CLI.
+- Build dev tanpa aset rootfs tetap bisa: setup fallback mengunduh
+  Alpine dari `dl-cdn.alpinelinux.org` (SHA-256 dipin) lalu `apk add`
+  Node dll, seperti versi lama.
 - Chat menjalankan CLI headless resmi (`claude -p`, `codex exec`,
   `agy -p`, `gemini -p`, `copilot -p -s`, `grok -p`, `muse exec`)
   dengan folder kerja per bot.
 
-## Ukuran unduhan setup (perkiraan, versi berubah)
+## Ukuran (0.6.0, versi berubah)
 
-| Bagian | Unduhan | Terpasang |
+| Bagian | Di dalam APK | Terpasang di HP |
 |---|---|---|
-| Alpine minirootfs arm64 | ~3,8 MB | ~10 MB |
-| Node.js + npm + git + alat dasar (apk) | puluhan MB | ~150–250 MB |
-| Claude Code (npm) | besar | ~400 MB |
-| Codex (npm) | ~140–165 MB | ~390–445 MB |
-| Antigravity `agy` | ~110 MB | ~300 MB |
-| Gemini CLI (npm) | — | ~105 MB |
-| Copilot (npm) | — | ~170 MB |
+| Rootfs terbundel (Alpine + Node + alat) | termasuk di bawah | ~105 MB |
+| Muse terbundel | termasuk | ~414 MB |
+| GitHub Copilot CLI terbundel | termasuk | ~235 MB |
+| Gemini CLI terbundel | termasuk | ~123 MB |
+| **Total aset rootfs / APK debug** | **~393 MB / ~394 MB** | **~877 MB** |
+| Claude Code (unduh resmi, tidak terbundel) | — | ~400 MB |
+| Antigravity `agy` (unduh resmi) | — | ~300 MB |
 
-Siapkan ruang kosong **minimal ~700 MB** untuk setup dasar, lebih bila
-memasang beberapa CLI. Pasang hanya CLI yang dipakai.
+APK memang besar karena siap pakai tanpa unduh setup. Siapkan ruang
+kosong **minimal ~1,3 GB** sebelum buka pertama, lebih bila memasang
+CLI unduhan tambahan.
 
 ## Risiko: kenapa jalur ini lebih aman
 

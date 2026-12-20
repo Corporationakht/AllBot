@@ -17,7 +17,9 @@
   "scripts": {
     "check-engines": "node src/check-engines.mjs",
     "start": "node src/server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "validate-plugin": "node sdk/validate.mjs",
+    "audit-assets": "node scripts/audit-assets.mjs"
   },
   "type": "module",
   "version": "0.2.0"

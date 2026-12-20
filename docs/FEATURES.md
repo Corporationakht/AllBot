@@ -29,6 +29,13 @@ AllBot cloud.
 | Engine fallback per bot | bot settings | ✅ logged |
 | Desktop Electron scaffold + PWA | `desktop/` | 🧪 scaffold, build on each OS |
 | Release script + update check | 💾 Backup & push, `scripts/release.mjs` | ✅ |
+| Live voice (streaming TTS, barge-in) | 🎙️ Live voice | ✅ browser-dependent |
+| Screen share to bot (consent + audit) | 🖥️ Share screen | ✅ browser-dependent |
+| E2EE encrypted sync blob | 🔐 Encrypted sync | ✅ backup copy only |
+| Public API + signed webhooks | 🔌 API & webhooks, `docs/openapi.yaml` | ✅ |
+| Plugin SDK (templates/validator/examples) | `sdk/`, `docs/PLUGIN-SDK.md` | ✅ format + validator |
+| Local usage analytics + CSV | 📈 Analytics | ✅ estimate only |
+| Accessibility + performance pass | whole UI, `scripts/audit-assets.mjs` | ✅ |
 
 ## The default team: Chief + Research
 
@@ -276,6 +283,138 @@ least-used engine among your other bots instead.
   source of truth.
 - Only the newest 1,000 usage records are kept, so totals are a rolling
   window, not lifetime billing.
+
+## Live voice 🎙️
+
+**🎙️ Live voice** is hands-free conversation with the current bot:
+continuous speech recognition (interim transcript shown live) sends each
+finished sentence to chat, and the bot's reply is spoken
+**sentence-by-sentence while it streams**, not only at the end.
+**Barge-in:** start talking and the bot stops speaking immediately;
+there are also Pause/Resume-speech and Interrupt buttons.
+
+**Honest limits**
+
+- Needs `SpeechRecognition` + `speechSynthesis` (Chrome/Edge best). If
+  either is missing the dialog says so clearly and typing/🎤 dictation is
+  the fallback — nothing silently fails.
+- Barge-in is a basic heuristic (interim transcript that doesn't match
+  what the bot is saying). Without headphones the recognizer may hear
+  the bot itself; recognition in Chrome is processed by the browser
+  vendor, not fully offline.
+
+## Screen share 🖥️
+
+**🖥️ Share screen** uses `getDisplayMedia`: you pick a screen/window/tab,
+preview it, tick consent, then **Capture & send** (frame → JPEG ≤1280px →
+bot workspace → attached to a chat message) or capture-and-attach only.
+Optional auto-frame uploads a frame every 15 s to the bot workspace
+(no chat spam). **Chief can request a screenshot** by ending a reply with
+`[[ALLBOT_SCREENSHOT]]` — the UI then asks you to approve or deny; nothing
+is captured before approval. Every share-start/capture/auto-frame/stop
+and request decision is written to the **audit log** (`screen:*`).
+
+**Honest limits**
+
+- Browser support varies (desktop Chrome/Edge best; many mobile browsers
+  lack `getDisplayMedia` — the dialog says so; fallback is attaching a
+  screenshot with 📎). Whether the bot actually *sees* the image depends
+  on its engine CLI, same as image attachments.
+- Frames are stills, not a video stream to the bot. Auto-frame is upload
+  only; ask the bot about the latest frame in chat.
+
+## Encrypted sync (E2EE) 🔐
+
+**🔐 Encrypted sync** encrypts your backup (bots, chats, memory,
+schedules, groups, settings — never connector tokens) **in the browser**
+with a passphrase you choose: PBKDF2-SHA256 (310,000 iterations, random
+salt) → AES-GCM-256 via WebCrypto. The server stores **ciphertext only**
+(`PUT/GET/DELETE /api/e2ee/blob`) and rejects any plaintext-looking
+fields. Restore downloads, decrypts locally, shows a summary, and only
+imports after you confirm. **Lock session** clears the passphrase from
+the page; it is never sent or stored.
+
+**Honest limits**
+
+- This protects the **sync/backup copy at rest** on the server. Live
+  chat/history on the server remains readable there — bots need it to
+  run. It is not end-to-end encrypted chat.
+- **Forgotten passphrase = unrecoverable.** There is no reset, by design.
+- Needs a secure context (HTTPS or localhost) for WebCrypto.
+
+## Public API + webhooks 🔌
+
+**🔌 API & webhooks** creates per-user API tokens (`abt_…`, shown once,
+only the SHA-256 hash stored, revocable) with scopes `bots:read`,
+`chat:write`, `tasks:read`, `tasks:write`:
+
+- `GET /api/v1/bots`, `POST /api/v1/chat` (non-streaming reply, saved to
+  history), `GET/POST /api/v1/tasks`, `POST /api/v1/tasks/:id/run`.
+  Full spec: [openapi.yaml](openapi.yaml).
+- Tokens act as a team **member** (private bots hidden) and sensitive
+  chat messages return **202 approval-required** instead of running.
+- Outbound **webhooks** for `chat.completed`, `task.created`,
+  `task.completed`, `approval.required` (+ test button), signed with
+  `x-allbot-signature: sha256=HMAC_SHA256(secret, rawBody)`, SSRF-guarded,
+  10 s timeout, last delivery recorded. Secret shown once.
+
+**Honest limits**
+
+- No rate limiting or per-token expiry yet — revoke tokens you no longer
+  use, and only expose the API over HTTPS/your own network.
+- Webhook delivery is single-attempt (no retry queue); check
+  last-delivery status in the dialog.
+
+## Plugin SDK 🧩
+
+`sdk/` ships connector + skill **templates**, runnable **examples**
+(`hello-connector` ping/echo, `hello-skill`), and a **validator**
+(`node sdk/validate.mjs <dir>`, exit-code friendly). See
+[PLUGIN-SDK.md](PLUGIN-SDK.md).
+
+**Honest limits**
+
+- The SDK is format + validation + examples. Built-in connectors and
+  GitHub-installed skills remain the supported runtime paths; arbitrary
+  third-party connector code is not auto-loaded into the server (it would
+  run with your server's privileges — review first).
+- `permissions`/`tools` are declarations for review, not a sandbox.
+
+## Local analytics 📈
+
+**📈 Analytics** charts AllBot's own usage records as dependency-free SVG
+bars: est. tokens + runs **by bot, by engine, by kind**
+(chat/group/schedule/api) and **per day (14 days)**, plus schedule and
+approval counts. **Export CSV** downloads the raw records
+(`/api/analytics.csv`).
+
+**Honest limits**
+
+- Local estimate only (est. tokens ≈ chars/4, newest 1,000 runs).
+  Provider subscription quota still cannot be read by AllBot.
+
+## Accessibility + performance ♿
+
+- Skip-to-chat link, labelled landmarks, `role="log"` messages,
+  aria-labels on icon buttons, labelled composer, `role="status"`
+  regions, dialog `aria-labelledby`.
+- Visible `:focus-visible` keyboard focus, copy button reachable by
+  keyboard, 40px touch targets, forced-colors support, and
+  `prefers-reduced-motion` disables animation/transitions.
+- Contrast fixes measured: muted text 4.6:1 → **6.5:1** on the app
+  background; accent text on soft accent 4.4:1 → **5.7:1**.
+- Performance: extras (voice/screen/E2EE/API/analytics, 26.6 KB raw /
+  9.3 KB gzip) are **lazy-loaded on first use**; initial page is
+  108.2 KB raw / **33.3 KB gzip** (HTML+CSS+deferred JS); static text
+  assets are gzipped by the server, images cache 1 day, JS/CSS 5 min,
+  HTML stays no-store. Audit any time with
+  `node scripts/audit-assets.mjs` (per-file budget 120 KB; largest file
+  is the 93.6 KB PWA icon-512, bot icons ≈50 KB each, lazy-decoded).
+
+**Honest limits**
+
+- No automated screen-reader test pass yet; bot icon PNGs are still
+  ~50 KB each (owner artwork, kept as-is, lazy-loaded + cached).
 
 ## Where your data lives
 

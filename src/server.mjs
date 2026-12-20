@@ -17,6 +17,11 @@ import { SECURITY_HEADERS } from "./security.mjs";
 import { searchMarketplace, annotateMarketplace, marketplaceEntry, enableConnector } from "./marketplace.mjs";
 import { roleForUser, isManager, canSeeBot, publicTeam, ensureSelfMember,
   createInvite, acceptInvite, revokeInvite, updateMemberRole, removeMember } from "./team.mjs";
+import { createApiTokenRecord, publicTokenRecord, verifyApiToken, hasScope,
+  createWebhookRecord, publicWebhookRecord, deliverWebhooks } from "./public-api.mjs";
+import { aggregateUsage, analyticsCsv } from "./analytics.mjs";
+import { validateE2eeBlob, E2EE_MAX_BYTES } from "./e2ee.mjs";
+import { gzipSync } from "node:zlib";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
@@ -37,9 +42,9 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
   const memoryPrompt = () => store.data.memory.length
     ? `\nShared memory about the user (use it, do not repeat it unnecessarily):\n` +
       store.data.memory.map((m) => `- ${m.text}`).join("\n") : "";
-  const recordUsage = (bot, prompt, text) => {
+  const recordUsage = (bot, prompt, text, kind = "chat") => {
     const chars = String(prompt).length + String(text).length;
-    store.data.usage.push({ at: now(), botId: bot.id, engine: bot.engine,
+    store.data.usage.push({ at: now(), botId: bot.id, engine: bot.engine, kind,
       chars, estTokens: Math.ceil(chars / 4) });
     store.data.usage = store.data.usage.slice(-1000);
     store.save();
@@ -59,7 +64,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         store.data.fallbackLog = store.data.fallbackLog.slice(0, 100); store.save();
         audit("fallback", `${bot.id}: ${entry.from} failed (${entry.error})`); });
     if (engine !== bot.engine) audit("fallback-used", `${bot.id} answered via ${engine}`);
-    recordUsage({ ...bot, engine }, prompt, text);
+    recordUsage({ ...bot, engine }, prompt, text, opts.kind || "chat");
     return text;
   };
   const notify = (title, body, botId) => {
@@ -68,16 +73,23 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
     store.save();
     sendWebPush(store, title, body, options.fetchImpl || fetch, options.env || process.env).catch(() => {});
   };
+  // Outbound webhooks (feature 7): fire-and-forget, HMAC-signed, SSRF-guarded.
+  const emitWebhook = (event, payload) => {
+    deliverWebhooks(store, event, payload, options.fetchImpl || fetch).catch(() => {});
+  };
   async function runSchedule(schedule) {
     const bot = config.bots.find((b) => b.id === schedule.botId) || config.bots[0];
     appendHistory(bot.id, { from: "user", text: `[Scheduled] ${schedule.prompt}` }, options);
     const text = await runTracked(bot,
-      buildPrompt(bot, readHistory(bot.id, options), schedule.prompt) + memoryPrompt());
+      buildPrompt(bot, readHistory(bot.id, options), schedule.prompt) + memoryPrompt(),
+      { kind: "schedule" });
     appendHistory(bot.id, { from: "bot", text }, options);
     schedule.lastRunAt = now();
     schedule.nextRunAt = nextRun(schedule);
     store.save();
     notify(`Scheduled: ${schedule.name}`, text.slice(0, 200), bot.id);
+    emitWebhook("task.completed", { scheduleId: schedule.id, name: schedule.name,
+      botId: bot.id, text: text.slice(0, 2000) });
     return text;
   }
   const timer = setInterval(async () => {
@@ -98,8 +110,11 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       };
       if (url.pathname === "/api/health") return send(200, { ok: true, bots: config.bots.length });
       if (url.pathname === "/api/config") return send(200, { auth: publicAuthConfig(auth) });
+      const isPublicApi = url.pathname.startsWith("/api/v1/");
       // CSRF / DNS-rebinding guard: mutations must be JSON and same-origin.
-      if (url.pathname.startsWith("/api/") && req.method !== "GET") {
+      // /api/v1/ is exempt from host/origin checks: it is authenticated by a
+      // Bearer API token (no cookies), so external clients can call it.
+      if (url.pathname.startsWith("/api/") && req.method !== "GET" && !isPublicApi) {
         const host = String(req.headers.host || "").toLowerCase();
         const allowedHosts = String((options.env || process.env).ALLBOT_ALLOWED_HOSTS || "")
           .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -123,7 +138,21 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
       let user = { userId: "local", email: null };
       let role = "owner";
-      if (url.pathname.startsWith("/api/")) {
+      let apiToken = null;
+      if (isPublicApi) {
+        // Public API (feature 7): Bearer abt_… token only, scope-checked
+        // per endpoint below. Acts as a member (private bots stay hidden).
+        apiToken = verifyApiToken(store.data.apiTokens, req.headers.authorization);
+        if (!apiToken) return send(401, { error: "Valid API token required (Authorization: Bearer abt_…)" });
+        apiToken.lastUsedAt = now(); store.save();
+        user = { userId: `api:${apiToken.id}`, email: null };
+        role = "member";
+        const ct = String(req.headers["content-type"] || "");
+        if (req.method !== "GET" && req.headers["content-length"] !== "0" &&
+            !ct.includes("application/json")) {
+          return send(415, { error: "Content-Type must be application/json" });
+        }
+      } else if (url.pathname.startsWith("/api/")) {
         try { ({ user } = await authenticate(req)); }
         catch (e) {
           if (e instanceof AuthError) return send(e.status, { error: e.message });
@@ -220,6 +249,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           everyMinutes: b.everyMinutes || 60, enabled: b.enabled !== false, lastRunAt: null };
         s.nextRunAt = nextRun(s);
         store.data.schedules.push(s); store.save();
+        emitWebhook("task.created", { scheduleId: s.id, name: s.name, botId: s.botId });
         return send(201, s);
       }
       const sch = url.pathname.match(/^\/api\/schedules\/([\w-]+)(\/run)?$/);
@@ -320,7 +350,8 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           for (const bot of members) {
             line({ type: "group-bot", status: "started", botId: bot.id, botName: bot.name, emoji: bot.emoji, icon: bot.icon });
             const text = await runTracked(bot,
-              buildPrompt(bot, [], `Group chat "${g.name}". Answer as ${bot.name}, briefly, adding your angle: ${message}`) + memoryPrompt());
+              buildPrompt(bot, [], `Group chat "${g.name}". Answer as ${bot.name}, briefly, adding your angle: ${message}`) + memoryPrompt(),
+              { kind: "group" });
             g.messages.push({ from: bot.id, botName: bot.name, text, at: now() });
             line({ type: "group-bot", status: "done", botId: bot.id, botName: bot.name, emoji: bot.emoji, icon: bot.icon, text });
           }
@@ -667,6 +698,173 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       if (url.pathname === "/api/update-check") return send(200,
         await checkUpdate(options.version || "0.2.0", options.fetchImpl || fetch));
 
+      // ---- screen share audit (feature 5) ----
+      // The browser captures frames (getDisplayMedia, user consent) and
+      // uploads them via the bot files endpoint; every share/capture/stop
+      // and every Chief screenshot request decision lands in the audit log.
+      if (url.pathname === "/api/screen/audit" && req.method === "POST") {
+        const b = await readJson();
+        const action = String(b.action || "");
+        if (!["share-start", "capture", "share-stop", "request-approved",
+              "request-denied", "auto-frame"].includes(action)) {
+          return send(400, { error: "unknown screen action" });
+        }
+        audit(`screen:${action}`,
+          `${user.email || user.userId} bot=${String(b.botId || "-").slice(0, 40)}` +
+          (b.detail ? ` ${String(b.detail).slice(0, 200)}` : ""));
+        return send(201, { ok: true });
+      }
+
+      // ---- E2EE sync blob (feature 6): ciphertext only ----
+      if (url.pathname === "/api/e2ee/blob" && req.method === "GET") {
+        return send(200, { blob: store.data.e2ee,
+          note: "Ciphertext only. Decrypt in the browser with your passphrase; the server cannot read it." });
+      }
+      if (url.pathname === "/api/e2ee/blob" && req.method === "PUT") {
+        try {
+          store.data.e2ee = validateE2eeBlob(await readJson(E2EE_MAX_BYTES + 65536));
+          store.save(); audit("e2ee-blob-put", user.email || user.userId);
+          return send(200, { ok: true, updatedAt: store.data.e2ee.updatedAt });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/e2ee/blob" && req.method === "DELETE") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can delete the sync blob", role });
+        store.data.e2ee = null; store.save(); audit("e2ee-blob-delete", user.email || user.userId);
+        return send(200, { ok: true });
+      }
+
+      // ---- local analytics (feature 9) ----
+      if (url.pathname === "/api/analytics" && req.method === "GET") {
+        return send(200, aggregateUsage(store));
+      }
+      if (url.pathname === "/api/analytics.csv" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "text/csv",
+          "content-disposition": 'attachment; filename="allbot-usage.csv"',
+          "cache-control": "no-store", ...SECURITY_HEADERS });
+        return res.end(analyticsCsv(store));
+      }
+
+      // ---- API tokens + webhooks management (feature 7, session auth) ----
+      if (url.pathname === "/api/api-tokens" && req.method === "GET") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can view API tokens", role });
+        return send(200, store.data.apiTokens.map(publicTokenRecord));
+      }
+      if (url.pathname === "/api/api-tokens" && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can create API tokens", role });
+        try {
+          const { token, record } = createApiTokenRecord(await readJson());
+          store.data.apiTokens.push(record); store.save();
+          audit("api-token-create", `${record.name} [${record.scopes.join(",")}]`);
+          return send(201, { token, record: publicTokenRecord(record),
+            note: "Copy the token now — it is shown only once. Only its hash is stored." });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const tokDel = url.pathname.match(/^\/api\/api-tokens\/([\w-]+)$/);
+      if (tokDel && req.method === "DELETE") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can revoke API tokens", role });
+        const rec = store.data.apiTokens.find((t) => t.id === tokDel[1]);
+        if (!rec) return send(404, { error: "token not found" });
+        rec.revokedAt = now(); store.save(); audit("api-token-revoke", rec.name);
+        return send(200, { ok: true, record: publicTokenRecord(rec) });
+      }
+      if (url.pathname === "/api/webhooks" && req.method === "GET") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can view webhooks", role });
+        return send(200, store.data.webhooks.map(publicWebhookRecord));
+      }
+      if (url.pathname === "/api/webhooks" && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can create webhooks", role });
+        try {
+          const { secret, record } = createWebhookRecord(await readJson());
+          store.data.webhooks.push(record); store.save();
+          audit("webhook-create", record.url);
+          return send(201, { secret, record: publicWebhookRecord(record),
+            note: "Copy the signing secret now — shown only once. Verify x-allbot-signature: sha256=HMAC_SHA256(secret, rawBody)." });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const wh = url.pathname.match(/^\/api\/webhooks\/([\w-]+)(\/test)?$/);
+      if (wh && wh[2] && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can test webhooks", role });
+        const hook = store.data.webhooks.find((w) => w.id === wh[1]);
+        if (!hook) return send(404, { error: "webhook not found" });
+        const [result] = await deliverWebhooks(
+          { data: { webhooks: [{ ...hook, events: ["webhook.test"] }] }, save: () => {} },
+          "webhook.test", { message: "AllBot webhook test" }, options.fetchImpl || fetch);
+        if (result) { const { id: _id, ...delivery } = result; hook.lastDelivery = delivery; }
+        store.save();
+        return send(200, { ok: !!result?.ok, delivery: result });
+      }
+      if (wh && !wh[2] && req.method === "DELETE") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can delete webhooks", role });
+        const before = store.data.webhooks.length;
+        store.data.webhooks = store.data.webhooks.filter((w) => w.id !== wh[1]);
+        if (store.data.webhooks.length === before) return send(404, { error: "webhook not found" });
+        store.save(); audit("webhook-delete", wh[1]);
+        return send(200, { ok: true });
+      }
+
+      // ---- public API v1 (feature 7, Bearer token + scopes) ----
+      if (isPublicApi) {
+        const needScope = (scope) => hasScope(apiToken, scope)
+          ? null : send(403, { error: `API token lacks scope ${scope}` });
+        if (url.pathname === "/api/v1/bots" && req.method === "GET") {
+          if (needScope("bots:read")) return;
+          return send(200, visibleBots().map(publicBot));
+        }
+        if (url.pathname === "/api/v1/chat" && req.method === "POST") {
+          if (needScope("chat:write")) return;
+          const b = await readJson();
+          const bot = visibleBots().find((x) => x.id === (b.botId || "chief"));
+          if (!bot) return send(404, { error: "bot not found" });
+          const message = String(b.message || "").trim();
+          if (!message) return send(400, { error: "message is required" });
+          if (needsApproval(message)) {
+            const a = { id: id("apr"), botId: bot.id, action: message, status: "pending", at: now() };
+            store.data.approvals.unshift(a); store.save();
+            emitWebhook("approval.required", { approvalId: a.id, botId: bot.id, action: message });
+            return send(202, { approvalRequired: true, approval: a,
+              note: "Sensitive action paused. Approve it in the AllBot UI, then retry via the UI chat." });
+          }
+          try {
+            const history = readHistory(bot.id, options);
+            appendHistory(bot.id, { from: "user", text: message }, options);
+            const text = await runTracked(bot,
+              buildPrompt(bot, history, message + memoryPrompt()), { kind: "api" });
+            appendHistory(bot.id, { from: "bot", text }, options);
+            emitWebhook("chat.completed", { botId: bot.id, via: "api", text: text.slice(0, 2000) });
+            return send(200, { botId: bot.id, text });
+          } catch (e) { return send(500, { error: e.message }); }
+        }
+        if (url.pathname === "/api/v1/tasks" && req.method === "GET") {
+          if (needScope("tasks:read")) return;
+          return send(200, store.data.schedules);
+        }
+        if (url.pathname === "/api/v1/tasks" && req.method === "POST") {
+          if (needScope("tasks:write")) return;
+          const b = await readJson();
+          if (!String(b.prompt || "").trim()) return send(400, { error: "prompt is required" });
+          const bot = visibleBots().find((x) => x.id === (b.botId || "chief"));
+          if (!bot) return send(404, { error: "bot not found" });
+          const s = { id: id("sch"), name: b.name || "API task", botId: bot.id,
+            prompt: String(b.prompt).trim(),
+            kind: ["daily", "weekly", "interval"].includes(b.kind) ? b.kind : "daily",
+            time: b.time || "09:00", weekday: b.weekday ?? 1,
+            everyMinutes: b.everyMinutes || 60, enabled: b.enabled !== false, lastRunAt: null };
+          s.nextRunAt = nextRun(s);
+          store.data.schedules.push(s); store.save();
+          emitWebhook("task.created", { scheduleId: s.id, name: s.name, botId: s.botId, via: "api" });
+          return send(201, s);
+        }
+        const v1run = url.pathname.match(/^\/api\/v1\/tasks\/([\w-]+)\/run$/);
+        if (v1run && req.method === "POST") {
+          if (needScope("tasks:write")) return;
+          const s = store.data.schedules.find((x) => x.id === v1run[1]);
+          if (!s) return send(404, { error: "task not found" });
+          try { return send(200, { ok: true, text: await runSchedule(s) }); }
+          catch (e) { return send(500, { error: e.message }); }
+        }
+        return send(404, { error: "unknown /api/v1 endpoint — see docs/openapi.yaml" });
+      }
+
       // ---- chat ----
       const m = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/(messages|chat)$/);
       if (m) {
@@ -696,6 +894,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         if (needsApproval(message) && !body.approvalId) {
           const a = { id: id("apr"), botId: bot.id, action: message, status: "pending", at: now() };
           store.data.approvals.unshift(a); store.save();
+          emitWebhook("approval.required", { approvalId: a.id, botId: bot.id, action: message });
           line({ type: "approval-required", approval: a });
           return res.end();
         }
@@ -744,7 +943,13 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           const run = (b, prompt, { delegated = false } = {}) => runTracked(b, prompt, {
             onChunk: delegated ? undefined : (t) => line({ type: "chunk", text: t }) });
           let text;
-          const fullMessage = message + attachText + memoryPrompt();
+          // Chief may request a screenshot (feature 5): ending a reply with
+          // the marker makes the UI ask the user for consent — it never
+          // captures silently.
+          const screenHint = bot.id === "chief"
+            ? "[System note: if you genuinely need to see the user's screen to help, end your reply with the exact marker [[ALLBOT_SCREENSHOT]] and briefly say why. The user must approve before anything is captured.]\n"
+            : "";
+          const fullMessage = screenHint + message + attachText + memoryPrompt();
           if (bot.id === "chief") {
             text = await runChiefTurn({
               chief: effective, bots: visibleBots(), message: fullMessage, history, buildPrompt,
@@ -762,6 +967,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
             text = await run(bot, buildPrompt(bot, history, fullMessage));
           }
           appendHistory(bot.id, { from: "bot", text }, options);
+          emitWebhook("chat.completed", { botId: bot.id, via: "ui", text: text.slice(0, 2000) });
           line({ type: "done", text });
         } catch (e) {
           line({ type: "error", error: e.message });
@@ -778,7 +984,24 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         throw e;
       });
       if (!data) return send(404, { error: "not found" });
-      res.writeHead(200, { "content-type": MIME[extname(file)] || "text/plain", "cache-control": "no-store", ...SECURITY_HEADERS });
+      // Perf (feature 10): cache static assets briefly (images longer) and
+      // gzip text assets. HTML stays no-store so UI updates land at once;
+      // JS/CSS get 5 min (no content hashing yet, so keep it short).
+      const ext = extname(file);
+      const cache = ext === ".html" ? "no-store"
+        : [".png", ".ico", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(ext)
+          ? "public, max-age=86400" : "public, max-age=300";
+      const headers = { "content-type": MIME[ext] || "text/plain",
+        "cache-control": cache, ...SECURITY_HEADERS };
+      const compressible = [".html", ".css", ".js", ".json", ".webmanifest", ".svg", ".md", ".txt"].includes(ext);
+      if (compressible && data.length > 1024 &&
+          String(req.headers["accept-encoding"] || "").includes("gzip")) {
+        headers["content-encoding"] = "gzip";
+        headers.vary = "accept-encoding";
+        res.writeHead(200, headers);
+        return res.end(gzipSync(data));
+      }
+      res.writeHead(200, headers);
       return res.end(data);
     } catch (e) {
       if (!res.headersSent) { res.writeHead(500, { "content-type": "application/json" }); }

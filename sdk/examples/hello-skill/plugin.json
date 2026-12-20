@@ -1,0 +1,1 @@
+{"description":"Minimal working skill example: a prompt pack for friendly greetings.","icon":"👋","id":"hello-skill","name":"Hello Skill","prompt":"When greeting the user, be warm and brief, use their language, and ask what they want to work on today.","tools":[],"type":"skill","version":"1.0.0"}

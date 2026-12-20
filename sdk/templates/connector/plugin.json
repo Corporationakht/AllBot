@@ -1,0 +1,1 @@
+{"actions":[{"description":"What this action does","name":"example_action"}],"description":"One or two sentences: what service this talks to.","entry":"index.mjs","id":"connector","name":"My Connector","permissions":["network"],"type":"connector","version":"0.1.0"}

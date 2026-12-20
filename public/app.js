@@ -23,6 +23,7 @@ function paintAvatar(el, bot) {
   el.style.background = "#000";
   const img = document.createElement("img");
   img.src = botIcon(bot); img.alt = "";
+  img.loading = "lazy"; img.decoding = "async"; img.width = 44; img.height = 44;
   img.onerror = () => { el.textContent = bot?.emoji || "🤖"; el.style.background = bot ? botColor(bot) : PALETTE[0]; };
   el.append(img);
 }
@@ -350,8 +351,8 @@ $("#composer").onsubmit = async (ev) => {
           $("#messages").append(reply.parentElement);
           logActivity(`Chief → ${evt.botName}: ${evt.status}`);
         }
-        if (evt.type === "chunk") { text += evt.text; renderRich(reply, text); }
-        if (evt.type === "done") { renderRich(reply, evt.text || text); logActivity(`${bot.name} replied`); window.__attachments = []; const ai=document.querySelector("#attachInfo"); if(ai) ai.textContent=""; if (window.__speak && evt.text) speechSynthesis?.speak(new SpeechSynthesisUtterance(evt.text)); }
+        if (evt.type === "chunk") { text += evt.text; renderRich(reply, text); window.__onBotChunk?.(evt.text); }
+        if (evt.type === "done") { renderRich(reply, evt.text || text); logActivity(`${bot.name} replied`); window.__attachments = []; const ai=document.querySelector("#attachInfo"); if(ai) ai.textContent=""; if (window.__onBotDone) window.__onBotDone(evt.text || text); else if (window.__speak && evt.text) speechSynthesis?.speak(new SpeechSynthesisUtterance(evt.text)); }
         if (evt.type === "approval-required") { reply.textContent = "⏸️ Approval needed before this action."; window.__pendingApproval = { approval: evt.approval, message, bot }; logActivity("Approval requested"); document.querySelector("#approvalsBtn")?.click(); }
         if (evt.type === "error") { reply.textContent = evt.error; reply.classList.add("error"); logActivity(`${bot.name} hit an error`); }
       }
@@ -446,6 +447,33 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") {
     document.body.classList.remove("panel-open", "chatting");
   }
+});
+
+/* Lazy-load extras (live voice/screen/E2EE/API/analytics) on first use so
+   the initial page stays light (feature 10). */
+window.__allbotBusy = () => busy;
+let extrasPromise = null;
+function loadExtras() {
+  extrasPromise ||= (async () => {
+    for (const src of ["extras-lib.js", "crypto-sync.js", "extras.js"]) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src; s.onload = resolve; s.onerror = reject;
+        document.head.append(s);
+      });
+    }
+  })();
+  return extrasPromise;
+}
+document.querySelectorAll("[data-lazy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    if (btn.dataset.loaded) return; // extras.js bound its own handler
+    btn.dataset.loaded = "1";
+    btn.setAttribute("aria-busy", "true");
+    try { await loadExtras(); btn.click(); }
+    catch { btn.dataset.loaded = ""; alert("Could not load this feature. Check your connection and retry."); }
+    finally { btn.removeAttribute("aria-busy"); }
+  }, { capture: true });
 });
 
 initAuth().then((ready) => { if (ready) init(); })

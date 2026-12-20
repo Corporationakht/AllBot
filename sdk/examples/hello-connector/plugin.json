@@ -1,0 +1,1 @@
+{"actions":[{"description":"Reply pong with a timestamp","name":"ping"},{"description":"Echo back params.text","name":"echo"}],"description":"Minimal working connector example: ping and echo actions, no network.","entry":"index.mjs","id":"hello-connector","name":"Hello Connector","permissions":[],"type":"connector","version":"1.0.0"}

@@ -75,6 +75,21 @@ menggabungkan hasilnya.
   engine-nya mendukung), plus daftar file per bot untuk diunduh.
 - 🎤 **Suara masuk, suara keluar** — dikte browser ke kotak pesan dan
   jawaban yang dibacakan (API speech browser; input perlu Chrome/Edge).
+- 🎙️ **Suara live** — ngobrol hands-free, balasan diucapkan sambil streaming,
+  bisa jeda dan barge-in (langsung bicara untuk menyela).
+- 🖥️ **Berbagi layar** — kirim frame layar ke bot dengan izinmu; Chief bisa
+  minta tangkapan, kamu yang menyetujui, semua tercatat di audit log.
+- 🔐 **Sinkron terenkripsi** — backup terenkripsi passphrase (PBKDF2 → AES-GCM
+  di browser); server hanya menyimpan ciphertext.
+- 🔌 **API publik + webhook** — token `abt_…` ber-scope untuk
+  `/api/v1/bots|chat|tasks` ([OpenAPI](docs/openapi.yaml)) dan webhook
+  bertanda tangan HMAC.
+- 🧩 **Plugin SDK** — template konektor/skill, validator, contoh jalan di
+  [`sdk/`](sdk/README.md).
+- 📈 **Analitik lokal** — grafik SVG run/estimasi token per bot, engine,
+  jenis, dan hari, plus ekspor CSV.
+- ♿ **Aksesibel + ringan** — fokus keyboard, ARIA, kontras, reduced motion,
+  panel fitur lazy-load (~33 KB gzip halaman awal).
 - 👥 **Group chat** — beberapa bot dalam satu ruang, Chief jadi moderator,
   tiap bot menjawab bergiliran dengan sudut pandangnya.
 - ✅ **Persetujuan aksi** — pesan yang terkesan kirim/posting/hapus/bayar/
@@ -245,8 +260,12 @@ Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
   satu server milikmu (panel 🔄 Sync menampilkan perangkat yang terlihat).
   Login CLI provider tetap di mesin server, tempat bot benar-benar jalan.
 - **Aplikasi Android — 🧪 eksperimental / beta:** APK native (bukan WebView)
-  ada di [`android/`](android/). Ia bisa menjalankan CLI resmi provider di
-  terminal lokal di HP itu sendiri, memakai API key milikmu, atau terhubung ke
+  ada di [`android/`](android/). Sejak 0.6.0 APK-nya siap pakai: terminal
+  lokal (Alpine + Node + CLI yang lisensinya mengizinkan bundel — Codex,
+  Gemini CLI, Copilot) sudah di dalam APK, jadi install langsung login
+  resmi Google/email tanpa unduh setup; Claude Code/Antigravity/Grok/Muse
+  tetap unduhan resmi sekali ketuk (lisensinya melarang bundel). Ia juga
+  bisa memakai API key milikmu, atau terhubung ke
   server AllBot milikmu. Statusnya masih matang-mematangkan — wajar ada bagian
   kasar, dan baca batas jujurnya di
   [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) sebelum mengandalkannya.

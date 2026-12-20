@@ -1,0 +1,1 @@
+{"description":"One or two sentences: what this skill helps a bot do.","icon":"✨","id":"skill","name":"My Skill","prompt":"Instructions injected into the bot prompt. Write as commands to the bot.","tools":[],"type":"skill","version":"0.1.0"}

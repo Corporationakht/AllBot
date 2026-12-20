@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip-link" href="#messages">Skip to chat</a>
 <section id="loginScreen" hidden>
   <div class="login-card">
     <img class="login-logo" src="icons/icon-192.png" alt="AllBot logo" width="88" height="88">
@@ -26,9 +27,9 @@
 
 <div id="app">
   <!-- ===== Left: bot roster ===== -->
-  <aside id="sidebar">
+  <aside id="sidebar" aria-label="Bots and features">
     <header class="side-head">
-      <img class="brand-logo" src="icons/icon-64.png" alt="" width="38" height="38">
+      <img class="brand-logo" src="icons/icon-64.png" alt="" width="38" height="38" decoding="async">
       <div class="brand-text"><strong>AllBot</strong><small data-i18n="tagline">One app, every AI you own</small></div>
       <button id="theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
     </header>
@@ -56,6 +57,11 @@
       <button id="backupBtn" class="ghost-btn" data-i18n="backupPush">💾 Backup &amp; push</button>
       <button id="marketplaceBtn" class="ghost-btn" data-i18n="marketplace">🛍️ Marketplace</button>
       <button id="teamBtn" class="ghost-btn" data-i18n="team">👥 Team</button>
+      <button id="liveVoiceBtn" class="ghost-btn" data-lazy>🎙️ Live voice</button>
+      <button id="screenBtn" class="ghost-btn" data-lazy>🖥️ Share screen</button>
+      <button id="e2eeBtn" class="ghost-btn" data-lazy>🔐 Encrypted sync</button>
+      <button id="apiBtn" class="ghost-btn" data-lazy>🔌 API &amp; webhooks</button>
+      <button id="analyticsBtn" class="ghost-btn" data-lazy>📈 Analytics</button>
     </div>
     <footer class="side-foot">
       <div id="userBar" hidden>
@@ -78,32 +84,33 @@
   </aside>
 
   <!-- ===== Center: chat ===== -->
-  <main id="chatPane">
+  <main id="chatPane" aria-label="Chat">
     <header class="chat-head">
       <button id="back" class="icon-btn" aria-label="Back to bots">‹</button>
       <div id="avatar" class="avatar"><img src="bots/chief.png" alt=""></div>
       <div class="chat-title"><strong id="botName">AllBot</strong><small id="botEngine">Pick a bot to start</small></div>
-      <span id="botStatus" class="status-pill" hidden></span>
+      <span id="botStatus" class="status-pill" role="status" hidden></span>
       <button id="botSettings" class="icon-btn" title="Bot settings — swap engine/model" aria-label="Bot settings">⚙️</button>
       <button id="panelToggle" class="icon-btn" title="Toggle details panel" aria-label="Toggle details panel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5zm11 1v12h3V6h-3zM7 6v12h6V6H7z"/></svg>
       </button>
     </header>
-    <section id="messages" aria-live="polite"></section>
+    <section id="messages" role="log" aria-live="polite" aria-label="Chat messages" tabindex="-1"></section>
     <div id="suggestions" hidden></div>
     <form id="composer">
       <div class="composer-box">
+        <label class="sr-only" for="input">Message your bot</label>
         <textarea id="input" rows="1" placeholder="Message your bot…" data-i18n-placeholder="messagePlaceholder" autocomplete="off"></textarea>
         <div class="composer-row">
           <label class="picker" title="Bot / engine">
             <img id="pickerIcon" class="picker-icon" src="bots/chief.png" alt="">
             <select id="botPicker" aria-label="Bot and engine"></select>
           </label>
-          <button id="attachBtn" type="button" class="icon-btn" title="Attach file/image">📎</button>
+          <button id="attachBtn" type="button" class="icon-btn" title="Attach file/image" aria-label="Attach file or image">📎</button>
           <input id="fileInput" type="file" hidden accept="image/*,.pdf,.txt,.md,.csv,.json">
-          <button id="micBtn" type="button" class="icon-btn" title="Voice input">🎤</button>
-          <button id="speakBtn" type="button" class="icon-btn" title="Speak replies">🔊</button>
-          <span id="attachInfo" class="composer-hint"></span>
+          <button id="micBtn" type="button" class="icon-btn" title="Voice input" aria-label="Voice input">🎤</button>
+          <button id="speakBtn" type="button" class="icon-btn" title="Speak replies" aria-label="Speak replies" aria-pressed="false">🔊</button>
+          <span id="attachInfo" class="composer-hint" role="status"></span>
           <span class="composer-hint" data-i18n="enterToSend">Enter to send</span>
           <button id="send" type="submit" title="Send" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6.8l-5.6 5.6L5 11l7-7 7 7-1.4 1.4L12 6.8V19h0z" transform="rotate(90 12 12)"/></svg>
@@ -114,7 +121,7 @@
   </main>
 
   <!-- ===== Right: accounts / workspace / tasks ===== -->
-  <aside id="panel">
+  <aside id="panel" aria-label="Details panel">
     <section class="panel-card">
       <h3 data-i18n="aiAccounts">🔑 AI accounts</h3>
       <p class="panel-sub" data-i18n="aiAccountsSub">Official CLIs sign in and run locally on this device. AllBot is only the bridge.</p>
@@ -195,8 +202,8 @@
   <form method="dialog"><button class="primary-btn" data-i18n="close">Close</button></form>
 </dialog>
 
-<dialog id="featureDialog" class="sheet wide-sheet"><h3 id="featureTitle"></h3><div id="featureBody"></div>
+<dialog id="featureDialog" class="sheet wide-sheet" aria-labelledby="featureTitle"><h3 id="featureTitle"></h3><div id="featureBody"></div>
   <form method="dialog"><button class="primary-btn" data-i18n="close">Close</button></form></dialog>
-<script src="i18n.js"></script><script src="app.js"></script><script src="features.js"></script><script src="platform.js"></script>
+<script defer src="i18n.js"></script><script defer src="app.js"></script><script defer src="features.js"></script><script defer src="platform.js"></script>
 </body>
 </html>

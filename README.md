@@ -111,6 +111,22 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
 - ⬇️ **Releases** — download page, release script with checksums, changelog,
   in-app update check against GitHub Releases.
   See [docs/DOWNLOAD.md](docs/DOWNLOAD.md).
+- 🎙️ **Live voice** — hands-free talk with a bot: streaming spoken replies,
+  pause/resume, and barge-in (just start talking to interrupt). Browser
+  speech APIs; clear fallback where unsupported.
+- 🖥️ **Screen share** — send a screen frame to a bot with your consent;
+  Chief can request a screenshot, you approve first, everything is audit-logged.
+- 🔐 **Encrypted sync** — passphrase-encrypted backup (PBKDF2 → AES-GCM in
+  your browser); the server stores ciphertext only.
+- 🔌 **Public API + webhooks** — scoped `abt_…` tokens for
+  `/api/v1/bots|chat|tasks` ([OpenAPI](docs/openapi.yaml)) and HMAC-signed
+  outbound webhooks.
+- 🧩 **Plugin SDK** — connector/skill templates, validator, and runnable
+  examples in [`sdk/`](sdk/README.md).
+- 📈 **Local analytics** — SVG charts of runs/est. tokens by bot, engine,
+  kind, and day, with CSV export. Estimate only.
+- ♿ **Accessible + light** — keyboard focus, ARIA, contrast, reduced
+  motion, lazy-loaded feature panels (~33 KB gzip initial page).
 - 🧪 **Try before you connect** — a built-in mock bot lets you explore the UI
   with no account, and `npm run check-engines` shows which CLIs are installed
   and signed in.
@@ -262,8 +278,13 @@ expose it. Sign in to each engine CLI as the service user afterwards
   one server (the 🔄 Sync panel shows devices seen). Provider CLI sign-ins
   stay on the server machine, where the bots actually run.
 - **Android app — 🧪 experimental / beta:** a native APK (no WebView) is in
-  [`android/`](android/). It can run official provider CLIs in a local
-  terminal on the phone itself, use your own API keys, or talk to your own
+  [`android/`](android/). Since 0.6.0 it is ready to use: the local
+  terminal (Alpine + Node + the CLIs whose licenses allow bundling —
+  Codex, Gemini CLI, Copilot) ships inside the APK, so install goes
+  straight to the official Google/email login with no setup download;
+  Claude Code/Antigravity/Grok/Muse stay one-tap official downloads
+  (no redistribution grant). It can also use your own API keys or talk
+  to your own
   AllBot server. It's still maturing — expect rough edges, and read the
   honest limits in [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) before
   relying on it. The server/web path above is the stable one.

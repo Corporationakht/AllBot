@@ -10,9 +10,12 @@ import android.util.Base64;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
-/** AllBot native Android. Bots/history/settings live on this phone. Direct API
- * bots use the user's own keys; subscription CLIs go through the user's own
- * AllBot server (they cannot run on Android). Nobody else's VPS. */
+/** AllBot native Android. Bots/history/settings live on this phone.
+ * Default roster is only Chief + Research, plus a Custom bot button.
+ * The local terminal (PRoot + Alpine + Node + license-bundlable CLIs) is
+ * bundled in the APK and extracted on first launch behind the scenes;
+ * the user just logs in with Google / email / device code on each
+ * provider's official site. Nobody else's VPS. */
 public class MainActivity extends Activity {
   Store store; List<Store.Bot> bots; Store.Bot current;
   LinearLayout botBar,chatBox; ScrollView scroll; EditText input; TextView title;
@@ -24,7 +27,17 @@ public class MainActivity extends Activity {
     long last=Long.parseLong(store.get("lastBot","0"));
     for(Store.Bot bot:bots) if(bot.id==last) current=bot;
     if(current==null&&!bots.isEmpty()) current=bots.get(0);
-    refreshBots(); showBot(); }
+    refreshBots(); showBot();
+    LocalTerm term=new LocalTerm(this);
+    if(term.hasBundledRootfs()&&term.supported()&&!term.bundledUpToDate()
+        &&!term.bundledVersion().equals(store.get("bundled_failed",""))){
+      progressScreen("Menyiapkan AllBot",term,(log,prog)->{
+        try{ term.setup(log,prog); }
+        catch(Exception e){ store.put("bundled_failed",term.bundledVersion()); throw e; }
+      },()->{ screen="chat"; buildUi(); refreshBots(); showBot();
+        toast("✅ Siap. Ketuk 🔑 Akun AI untuk login Google/email."); },
+        ()->{ screen="chat"; buildUi(); refreshBots(); showBot(); });
+    } }
   protected void onNewIntent(Intent i){ super.onNewIntent(i); handleDeepLink(i); }
   void palette(){ if(dark){bg=0xFF0F0F14;card=0xFF1C1C26;ink=0xFFF4F4F8;muted=0xFF9B9BAE;accent=0xFF8B6CFF;line=0xFF2C2C3C;soft=0xFF26263A;}
     else{bg=0xFFF6F4EF;card=0xFFFFFFFF;ink=0xFF17171F;muted=0xFF6E6E7E;accent=0xFF6D4AFF;line=0xFFE7E2D9;soft=0xFFEFEBFF;}
@@ -113,7 +126,7 @@ public class MainActivity extends Activity {
       b.setOnLongClickListener(v->{editBot(bot);return true;});
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.rightMargin=dp(8);
       botBar.addView(b,lp); }
-    Button add=ghostBtn("＋ Bot"); add.setBackground(cardBg(card,999));
+    Button add=ghostBtn("＋ Custom bot"); add.setBackground(cardBg(card,999));
     add.setOnClickListener(v->editBot(null)); botBar.addView(add); }
   void showBot(){ if(current==null||chatBox==null)return; title.setText(current.name);
     chatBox.removeAllViews(); List<Store.Msg> ms=store.messages(current.id);
@@ -254,7 +267,7 @@ public class MainActivity extends Activity {
     LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
     box.setPadding(dp(16),dp(10),dp(16),dp(24)); sc.addView(box);
     root.addView(sc,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
-    box.addView(tv("Pilih provider, lalu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. CLI resmi provider jalan di HP ini di belakang layar.",13,muted,false));
+    box.addView(tv("Pilih provider, lalu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. CLI resmi provider jalan di HP ini di belakang layar. Yang bertanda terbundel langsung login tanpa unduh.",13,muted,false));
     // Terminal setup card
     LinearLayout setupCard=cardBox();
     LinearLayout.LayoutParams scp=new LinearLayout.LayoutParams(-1,-2); scp.topMargin=dp(14);
@@ -264,17 +277,25 @@ public class MainActivity extends Activity {
     LinearLayout stx=new LinearLayout(this); stx.setOrientation(LinearLayout.VERTICAL);
     stx.setPadding(dp(12),0,0,0);
     stx.addView(tv("Terminal lokal",16,ink,true));
-    stx.addView(tv(term.ready()?"Siap — Linux + Node di HP ini."
+    stx.addView(tv(term.bundledUpToDate()?"Siap — Alpine + Node + Codex/Gemini/Copilot terbundel di APK."
+      :term.ready()?"Siap — Linux + Node di HP ini."
+      :term.hasBundledRootfs()?"Sudah terbundel di APK — aktifkan tanpa unduh. Butuh ruang kosong ±1,3 GB."
       :term.rootfsReady()?"Setengah siap — lanjutkan setup."
       :"Sekali setup: unduh ~4 MB + Node puluhan MB. Ruang kosong ±700 MB.",12,muted,false));
     srow.addView(stx,new LinearLayout.LayoutParams(0,-2,1));
-    srow.addView(term.ready()?pill("● Siap",green,0xFFE7F6EC):pill("Belum siap",amber,0xFFFEF3E2));
+    srow.addView(term.ready()&&(!term.hasBundledRootfs()||term.bundledUpToDate())
+      ?pill("● Siap",green,0xFFE7F6EC)
+      :term.hasBundledRootfs()?pill("Terbundel",accent,soft)
+      :pill("Belum siap",amber,0xFFFEF3E2));
     setupCard.addView(srow);
-    if(!term.ready()){ Button setup=primaryBtn("Siapkan terminal lokal");
+    if(!term.ready()||(term.hasBundledRootfs()&&!term.bundledUpToDate())){
+      Button setup=primaryBtn(term.hasBundledRootfs()
+        ?"Aktifkan terminal lokal (tanpa unduh)":"Siapkan terminal lokal");
       LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(12);
       setup.setLayoutParams(bp);
-      setup.setOnClickListener(v->progressScreen("Menyiapkan terminal lokal",term,
-        (log,prog)->term.setup(log,prog),()->akunAi()));
+      setup.setOnClickListener(v->{ store.put("bundled_failed","");
+        progressScreen("Menyiapkan terminal lokal",term,
+        (log,prog)->term.setup(log,prog),()->akunAi()); });
       setupCard.addView(setup); }
     box.addView(setupCard);
     // Provider cards, instant from cache
@@ -292,7 +313,7 @@ public class MainActivity extends Activity {
       tx.addView(tv(cli.note,12,muted,false));
       row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
       String[] cache=cliCache(cli);
-      TextView st=statusPill(term,cache); pills.put(cli.id,st); row.addView(st);
+      TextView st=statusPill(term,cli,cache); pills.put(cli.id,st); row.addView(st);
       card.addView(row);
       Button b=connectButton(term,cli,cache); buttons.put(cli.id,b);
       LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(12);
@@ -304,7 +325,7 @@ public class MainActivity extends Activity {
         for(LocalTerm.Cli cli:LocalTerm.CLIS){ String[] st=all.get(cli.id);
           if(st==null)continue; cliCachePut(cli.id,st);
           TextView old=pills.get(cli.id);
-          if(old!=null){ TextView np=statusPill(term,st);
+          if(old!=null){ TextView np=statusPill(term,cli,st);
             old.setText(np.getText()); old.setTextColor(np.getCurrentTextColor());
             old.setBackground(np.getBackground()); }
           Button b=buttons.get(cli.id);
@@ -315,6 +336,9 @@ public class MainActivity extends Activity {
     more.setLayoutParams(mp);
     more.addView(tv("Lainnya",15,ink,true));
     more.addView(tv("Login OAuth eksperimental risikonya lebih tinggi. Terminal mentah hanya untuk lanjutan.",12,muted,false));
+    Button clerk=ghostBtn("Login AllBot via Google/email (Clerk, opsional)");
+    LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2); clp.topMargin=dp(10);
+    clerk.setLayoutParams(clp); clerk.setOnClickListener(v->clerkLogin()); more.addView(clerk);
     Button old=ghostBtn("Login OAuth eksperimental…");
     LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,-2); op.topMargin=dp(10);
     old.setLayoutParams(op); old.setOnClickListener(v->akunOAuth()); more.addView(old);
@@ -323,27 +347,34 @@ public class MainActivity extends Activity {
     adv.setLayoutParams(ap);
     adv.setOnClickListener(v->startActivity(new Intent(this,TerminalActivity.class)));
     more.addView(adv); box.addView(more); }
-  TextView statusPill(LocalTerm term,String[] st){
-    if(!term.ready())return pill("Butuh setup",amber,0xFFFEF3E2);
+  TextView statusPill(LocalTerm term,LocalTerm.Cli cli,String[] st){
+    if(!term.ready())return cli.bundled&&term.hasBundledRootfs()
+      ?pill("Terbundel · langsung login",accent,soft)
+      :pill("Butuh setup",amber,0xFFFEF3E2);
     if(st==null)return pill("Mengecek…",muted,soft);
     if("1".equals(st[1]))return pill("● Terhubung",green,0xFFE7F6EC);
     if("1".equals(st[0]))return pill("Terpasang",accent,soft);
+    if(cli.bundled&&term.cliBinaryExists(cli))return pill("Terbundel",accent,soft);
     return pill("Belum terpasang",muted,soft); }
   String connectLabel(LocalTerm.Cli cli,String[] st){
     if(st!=null&&"1".equals(st[1]))return "Login ulang "+cli.label;
     if(st!=null&&"1".equals(st[0]))return "Login "+cli.label;
-    return "Hubungkan "+cli.label+"  ·  unduh ±"+cli.sizeMb+" MB"; }
+    if(cli.bundled)return "Login "+cli.label+"  ·  terbundel, tanpa unduh";
+    return "Hubungkan "+cli.label+"  ·  unduh resmi ±"+cli.sizeMb+" MB"; }
   Button connectButton(LocalTerm term,LocalTerm.Cli cli,String[] cache){
     boolean logged=cache!=null&&"1".equals(cache[1]);
     Button b=logged?ghostBtn(connectLabel(cli,cache)):primaryBtn(connectLabel(cli,cache));
-    b.setEnabled(term.ready()); if(!term.ready())b.setAlpha(0.45f);
+    boolean canStart=term.ready()||term.hasBundledRootfs();
+    b.setEnabled(canStart); if(!canStart)b.setAlpha(0.45f);
     b.setOnClickListener(v->connectCli(term,cli)); return b; }
   interface ProgressTask { void run(LocalTerm.Sink log,LocalTerm.Progress prog) throws Exception; }
   // Full-screen progress: stage + percent + elapsed + cancel. Heavy work
   // runs in background; UI never blocks or looks stuck.
   void progressScreen(String title,LocalTerm term,ProgressTask task,Runnable done){
+    progressScreen(title,term,task,done,()->akunAi()); }
+  void progressScreen(String title,LocalTerm term,ProgressTask task,Runnable done,Runnable back){
     screen="progress";
-    LinearLayout root=screenRoot(title,null,()->akunAi());
+    LinearLayout root=screenRoot(title,null,back);
     LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
     box.setPadding(dp(20),dp(18),dp(20),dp(20));
     TextView stage=tv("Memulai…",17,ink,true); box.addView(stage);
@@ -369,7 +400,7 @@ public class MainActivity extends Activity {
       h.postDelayed(this,1000); } };
     h.post(tick);
     cancel.setOnClickListener(v->{ running[0]=false; if(term!=null)term.cancelCurrent();
-      toast("Dibatalkan"); akunAi(); });
+      toast("Dibatalkan"); back.run(); });
     StringBuilder acc=new StringBuilder();
     LocalTerm.Sink sink=t->{ acc.append(t); String all=acc.toString();
       String tail=all.length()>1200?all.substring(all.length()-1200):all;
@@ -384,17 +415,21 @@ public class MainActivity extends Activity {
           bar.setIndeterminate(false); cancel.setText("Kembali"); }); } }).start(); }
   void connectCli(LocalTerm term,LocalTerm.Cli cli){
     String[] cache=cliCache(cli);
-    boolean installed=cache!=null&&"1".equals(cache[0]);
-    if(installed){ loginCli(term,cli); return; } // already installed: straight to login
+    boolean installed=(cache!=null&&"1".equals(cache[0]))||term.cliBinaryExists(cli);
+    // Bundled CLI (license allows it) or already installed: straight to
+    // the official Google/email/device-code login, no download dialog.
+    if(installed||cli.bundled){ loginCli(term,cli); return; }
     new AlertDialog.Builder(this).setTitle("Hubungkan "+cli.label)
-      .setMessage("CLI resmi "+cli.label+" belum terpasang di HP ini.\n\nUnduhan ±"+cli.sizeMb+" MB, sekali saja. Di koneksi cepat sekitar 1–3 menit, di koneksi lambat bisa lebih lama. Sesudah terpasang, login resmi "+cli.label+" langsung dibuka — via Google, email, atau akun lain.\n\nSemua lokal di HP ini.")
-      .setPositiveButton("Unduh & login", (d,w)->loginCli(term,cli))
+      .setMessage("Lisensi "+cli.label+" tidak mengizinkan CLI-nya dibundel ke dalam APK, jadi AllBot mengunduhnya sekali dari sumber resmi provider (±"+cli.sizeMb+" MB). Sesudah terpasang, login resmi "+cli.label+" langsung dibuka — via Google, email, atau akun lain.\n\nSemua lokal di HP ini.")
+      .setPositiveButton("Unduh resmi & login", (d,w)->loginCli(term,cli))
       .setNegativeButton("Batal",null).show(); }
   void loginCli(LocalTerm term,LocalTerm.Cli cli){
     String[] cache=cliCache(cli);
-    boolean installed=cache!=null&&"1".equals(cache[0]);
-    progressScreen(installed?"Login "+cli.label:"Hubungkan "+cli.label,term,(log,prog)->{
-      if(!installed){ term.installCli(cli,log,prog);
+    boolean installed=(cache!=null&&"1".equals(cache[0]))||term.cliBinaryExists(cli);
+    progressScreen(installed||cli.bundled?"Login "+cli.label:"Hubungkan "+cli.label,term,(log,prog)->{
+      if(!term.ready()||(term.hasBundledRootfs()&&!term.bundledUpToDate())){
+        store.put("bundled_failed",""); term.setup(log,prog); }
+      if(!term.cliBinaryExists(cli)){ term.installCli(cli,log,prog);
         cliCachePut(cli.id,new String[]{"1","0",""}); }
       prog.on("Membuka login resmi "+cli.label,-1);
       log.onChunk("\nMembuka login resmi "+cli.label+"…\n");
@@ -416,9 +451,26 @@ public class MainActivity extends Activity {
       String[] st=term.statusAll().get(cli.id);
       if(st!=null)cliCachePut(cli.id,st);
       boolean logged=st!=null&&"1".equals(st[1]);
+      if(logged) assignBotAfterLogin(cli.id);
       prog.on(logged?"✅ "+cli.label+" terhubung":"Login dijalankan (kode "+rc+")",100);
       if(!logged)throw new Exception("Login belum terdeteksi. Bila browser masih terbuka, selesaikan di sana, lalu cek lagi di Akun AI.");
-    },()->akunAi()); }
+    },()->{ refreshBots(); akunAi(); }); }
+  // After a successful official login, point the default bots at that CLI
+  // (Chief prefers Claude/Codex, Research prefers Antigravity/Gemini) so
+  // chat works immediately. A bot the user already configured to a more
+  // preferred CLI is left alone.
+  void assignBotAfterLogin(String cliId){
+    String[][] prefs={{"Chief","claude","codex","copilot","muse","grok","gemini","antigravity"},
+                      {"Research","antigravity","gemini","codex","copilot","claude","muse","grok"}};
+    for(String[] pref:prefs){
+      int rank=Arrays.asList(pref).indexOf(cliId); if(rank<1)continue;
+      for(Store.Bot bot:store.bots()){
+        if(!pref[0].equals(bot.name))continue;
+        String mode=bot.mode==null?"demo":bot.mode;
+        int curRank=mode.startsWith("cli-")?Arrays.asList(pref).indexOf(mode.substring(4)):-1;
+        if("demo".equals(mode)||(curRank>0&&rank<curRank)){
+          bot.mode="cli-"+cliId; store.saveBot(bot);
+          if(current!=null&&current.id==bot.id)current=bot; } } } }
   void akunOAuth(){ LinearLayout box=new LinearLayout(this);
     box.addView(tv("⚠️ Eksperimental: token langganan dipakai aplikasi pihak ketiga. Risiko dibatasi/disuspend lebih tinggi daripada jalur CLI resmi. Token tersimpan terenkripsi di HP ini saja.",13,muted,false));
     for(SubAuth.Provider pr:SubAuth.PROVIDERS){

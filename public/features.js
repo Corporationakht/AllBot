@@ -17,13 +17,13 @@ function openFeature(title, html) {
   return F("#featureBody");
 }
 const row = (title, sub, actions = "") =>
-  `<div class="feature-row"><div><strong>${escF(title)}</strong><small>${escF(sub)}</small></div><div>${actions}</div></div>`;
+  `<div class="feature-row"><div><strong>${String(title).includes("<img") ? title : escF(title)}</strong><small>${escF(sub)}</small></div><div>${actions}</div></div>`;
 
 /* ---------- templates ---------- */
 F("#templatesBtn").onclick = async () => {
   const list = await j("/api/templates");
   const body = openFeature("🧩 Bot templates",
-    list.map((t) => row(`${t.emoji} ${t.name}`, t.role,
+    list.map((t) => row(`<img class="template-icon" src="${escF(t.icon || "bots/custom.png")}" alt=""> ${t.name}`, t.role,
       `<button class="primary-btn" data-tpl="${t.id}">＋ Add</button>`)).join(""));
   body.querySelectorAll("[data-tpl]").forEach((b) => b.onclick = async () => {
     const bot = await j(`/api/templates/${b.dataset.tpl}/create`, { method: "POST", body: "{}" });
@@ -188,7 +188,7 @@ function openGroup(g) {
         if (e.type === "moderator") body.querySelector("#gMsgs").insertAdjacentHTML("beforeend",
           `<p class="muted">🧭 ${escF(e.text)}</p>`);
         if (e.type === "group-bot" && e.status === "done") body.querySelector("#gMsgs").insertAdjacentHTML("beforeend",
-          `<div class="msg"><strong>${escF(e.emoji || "")} ${escF(e.botName)}:</strong> ${escF(e.text)}</div>`);
+          `<div class="msg"><img class="template-icon" src="${escF(e.icon || "bots/custom.png")}" alt=""> <strong>${escF(e.botName)}:</strong> ${escF(e.text)}</div>`);
         if (e.type === "error") body.querySelector("#gMsgs").insertAdjacentHTML("beforeend",
           `<p class="error-text">${escF(e.error)}</p>`);
       }

@@ -5,6 +5,21 @@ import { getEngine } from "./engines.mjs";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// Owner-supplied bot artwork in public/bots/. Bots carry an `icon` path;
+// known ids/names infer theirs, custom bots default to the Custom icon.
+export const BOT_ICONS = ["chief", "research", "konten", "server",
+  "coding", "penulis", "data", "custom"];
+const ICON_ALIASES = { content: "konten", writer: "penulis",
+  "research-plus": "research", riset: "research", ketua: "chief" };
+export function botIcon(bot = {}) {
+  const raw = String(bot.icon || "").trim();
+  const name = raw.replace(/^bots\//, "").replace(/\.png$/, "");
+  if (BOT_ICONS.includes(name)) return `bots/${name}.png`;
+  const key = String(bot.id || bot.name || "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `bots/${ICON_ALIASES[key] || (BOT_ICONS.includes(key) ? key : "custom")}.png`;
+}
+
 export function loadConfig(path) {
   const candidates = path
     ? [path]
@@ -30,6 +45,7 @@ export function validateConfig(cfg) {
     if (engine.status === "unavailable") {
       throw new Error(`Bot ${bot.id} uses ${bot.engine}, which cannot be connected yet`);
     }
+    bot.icon = botIcon(bot);
     bot.role = bot.role || "";
     bot.workspace = bot.workspace || `data/workspaces/${bot.id}`;
   }
@@ -65,6 +81,7 @@ export function botFromInput(input, existing = {}) {
     id,
     name,
     emoji: String(input.emoji ?? existing.emoji ?? "🤖").trim() || "🤖",
+    icon: botIcon({ ...existing, ...input, id }),
     engine: String(input.engine ?? existing.engine ?? "").trim(),
     role: String(input.role ?? existing.role ?? "").trim(),
     workspace: String(input.workspace ?? existing.workspace ?? `data/workspaces/${id}`).trim(),

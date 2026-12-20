@@ -7,7 +7,7 @@
 <meta name="description" content="One chat app for a team of AI bots, each powered by the AI subscription you already pay for.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#6d4aff">
 <link rel="stylesheet" href="style.css">
@@ -15,7 +15,7 @@
 <body>
 <section id="loginScreen" hidden>
   <div class="login-card">
-    <img class="login-logo" src="icon.svg" alt="AllBot logo" width="88" height="88">
+    <img class="login-logo" src="icons/icon-192.png" alt="AllBot logo" width="88" height="88">
     <h1>AllBot</h1>
     <p class="login-tag">One app, every AI you own.<br>Sign in the friendly way to chat with your team.</p>
     <div id="clerkSignIn"></div>
@@ -28,7 +28,7 @@
   <!-- ===== Left: bot roster ===== -->
   <aside id="sidebar">
     <header class="side-head">
-      <img class="brand-logo" src="icon.svg" alt="" width="38" height="38">
+      <img class="brand-logo" src="icons/icon-64.png" alt="" width="38" height="38">
       <div class="brand-text"><strong>AllBot</strong><small>One app, every AI you own</small></div>
       <button id="theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
     </header>
@@ -65,7 +65,7 @@
   <main id="chatPane">
     <header class="chat-head">
       <button id="back" class="icon-btn" aria-label="Back to bots">‹</button>
-      <div id="avatar" class="avatar">🤖</div>
+      <div id="avatar" class="avatar"><img src="bots/chief.png" alt=""></div>
       <div class="chat-title"><strong id="botName">AllBot</strong><small id="botEngine">Pick a bot to start</small></div>
       <span id="botStatus" class="status-pill" hidden></span>
       <button id="botSettings" class="icon-btn" title="Bot settings — swap engine/model" aria-label="Bot settings">⚙️</button>
@@ -80,7 +80,7 @@
         <textarea id="input" rows="1" placeholder="Message your bot…" autocomplete="off"></textarea>
         <div class="composer-row">
           <label class="picker" title="Bot / engine">
-            <span aria-hidden="true">🤖</span>
+            <img id="pickerIcon" class="picker-icon" src="bots/chief.png" alt="">
             <select id="botPicker" aria-label="Bot and engine"></select>
           </label>
           <button id="attachBtn" type="button" class="icon-btn" title="Attach file/image">📎</button>
@@ -135,7 +135,17 @@
   <p class="muted" id="botFormHint">Create your own bot. Chief can delegate matching tasks to it. Saved on this device.</p>
   <form id="botForm" class="bot-form">
     <label>Name <input id="bfName" required maxlength="40" placeholder="e.g. Writer"></label>
-    <label>Emoji <input id="bfEmoji" maxlength="4" placeholder="✨"></label>
+    <label>Bot icon <select id="bfIcon">
+      <option value="bots/chief.png">Chief</option>
+      <option value="bots/research.png">Research</option>
+      <option value="bots/konten.png">Konten</option>
+      <option value="bots/server.png">Server</option>
+      <option value="bots/coding.png">Coding</option>
+      <option value="bots/penulis.png">Penulis</option>
+      <option value="bots/data.png">Data</option>
+      <option value="bots/custom.png" selected>Custom</option>
+    </select></label>
+    <label>Emoji (fallback) <input id="bfEmoji" maxlength="4" placeholder="✨"></label>
     <label>Task / instructions
       <textarea id="bfRole" rows="3" placeholder="You write and edit articles…"></textarea></label>
     <label>Engine / CLI <select id="bfEngine"></select></label>

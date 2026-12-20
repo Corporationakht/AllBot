@@ -35,6 +35,19 @@ public class MainActivity extends Activity {
   TextView avatar(String text,int color,int size){ TextView t=tv(text,size,Color.WHITE,true);
     t.setGravity(Gravity.CENTER); t.setBackground(round(color,999));
     t.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46))); return t; }
+  // Owner-supplied bot artwork (res/drawable-nodpi/bot_*.png).
+  int botIconRes(Store.Bot bot){ String n=bot==null?"":bot.name.toLowerCase();
+    if(n.contains("chief")||n.contains("ketua"))return R.drawable.bot_chief;
+    if(n.contains("research")||n.contains("riset"))return R.drawable.bot_research;
+    if(n.contains("konten")||n.contains("content"))return R.drawable.bot_konten;
+    if(n.contains("server"))return R.drawable.bot_server;
+    if(n.contains("coding")||n.contains("code"))return R.drawable.bot_coding;
+    if(n.contains("penulis")||n.contains("writer"))return R.drawable.bot_penulis;
+    if(n.contains("data"))return R.drawable.bot_data;
+    return R.drawable.bot_custom; }
+  ImageView botIconView(Store.Bot bot,int sizeDp){ ImageView v=new ImageView(this);
+    v.setImageResource(botIconRes(bot)); v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    v.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp),dp(sizeDp))); return v; }
   Button primaryBtn(String s){ Button b=new Button(this); b.setText(s); b.setAllCaps(false);
     b.setTextColor(Color.WHITE); b.setTextSize(15); b.setTypeface(Typeface.DEFAULT_BOLD);
     b.setBackground(round(accent,16)); b.setPadding(dp(18),dp(13),dp(18),dp(13));
@@ -56,7 +69,8 @@ public class MainActivity extends Activity {
     LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(bg);
     LinearLayout top=new LinearLayout(this); top.setPadding(dp(16),dp(16),dp(12),dp(4));
     top.setGravity(Gravity.CENTER_VERTICAL);
-    top.addView(avatar("A",accent,19));
+    ImageView logo=new ImageView(this); logo.setImageResource(R.drawable.ic_launcher_foreground);
+    logo.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46))); top.addView(logo);
     LinearLayout titles=new LinearLayout(this); titles.setOrientation(LinearLayout.VERTICAL);
     titles.setPadding(dp(12),0,0,0);
     title=tv("AllBot",20,ink,true); titles.addView(title);
@@ -88,7 +102,10 @@ public class MainActivity extends Activity {
     bottom.addView(send,sp); root.addView(bottom); setContentView(root); }
   void refreshBots(){ bots=store.bots(); if(botBar==null)return; botBar.removeAllViews();
     for(Store.Bot bot:bots){ boolean sel=current!=null&&bot.id==current.id;
-      Button b=new Button(this); b.setText(bot.emoji+"  "+bot.name); b.setAllCaps(false);
+      Button b=new Button(this); b.setText(bot.name); b.setAllCaps(false);
+      android.graphics.drawable.Drawable ic=getDrawable(botIconRes(bot));
+      if(ic!=null){ ic.setBounds(0,0,dp(28),dp(28)); b.setCompoundDrawables(ic,null,null,null);
+        b.setCompoundDrawablePadding(dp(8)); }
       b.setTextSize(14); b.setTypeface(sel?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
       b.setTextColor(sel?Color.WHITE:ink); b.setBackground(sel?round(accent,999):cardBg(card,999));
       b.setPadding(dp(16),dp(10),dp(16),dp(10)); b.setStateListAnimator(null);
@@ -98,7 +115,7 @@ public class MainActivity extends Activity {
       botBar.addView(b,lp); }
     Button add=ghostBtn("＋ Bot"); add.setBackground(cardBg(card,999));
     add.setOnClickListener(v->editBot(null)); botBar.addView(add); }
-  void showBot(){ if(current==null||chatBox==null)return; title.setText(current.emoji+" "+current.name);
+  void showBot(){ if(current==null||chatBox==null)return; title.setText(current.name);
     chatBox.removeAllViews(); List<Store.Msg> ms=store.messages(current.id);
     if(ms.isEmpty()) bubble("bot","Halo, aku "+current.name+" ("+modeLabel(current.mode)+"). "+
       (current.mode!=null&&current.mode.startsWith("cli-")?"Bot ini menjalankan CLI resmi provider di terminal lokal HP ini. Hubungkan dulu lewat 🔑 Akun AI."
@@ -115,9 +132,9 @@ public class MainActivity extends Activity {
     case "gemini":return "Gemini API";case "server":return "server sendiri / CLI";default:return "demo lokal";} }
   TextView bubble(String from,String text){ boolean me="user".equals(from);
     LinearLayout row=new LinearLayout(this); row.setGravity(me?Gravity.END:Gravity.START);
-    if(!me){ TextView av=tv(current==null?"🤖":current.emoji,18,ink,false); av.setBackground(round(card,18));
-      av.setPadding(dp(8),dp(6),dp(8),dp(6)); LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,-2);
-      ap.rightMargin=dp(6); row.addView(av,ap); }
+    if(!me){ ImageView av=botIconView(current,34);
+      LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(34),dp(34));
+      ap.rightMargin=dp(6); ap.topMargin=dp(8); row.addView(av,ap); }
     TextView t=tv(text.isEmpty()?"…":text,15,me?Color.WHITE:ink,false);
     t.setLineSpacing(0,1.25f);
     t.setBackground(me?round(accent,20):cardBg(card,20));
@@ -183,10 +200,10 @@ public class MainActivity extends Activity {
     if(token!=null&&!token.isEmpty()){ store.put("clerk_session",Crypto.enc(token)); toast("Login Clerk tersimpan"); }
     else toast("Login selesai di browser. Bila servermu minta sesi, tempel token sesi di Pengaturan."); }
   void editBot(Store.Bot existing){ boolean isNew=existing==null;
-    Store.Bot bot=isNew?new Store.Bot(0,"Bot baru","🤖","","demo","","",""):existing;
+    Store.Bot bot=isNew?new Store.Bot(0,"Custom bot","✨","","demo","","",""):existing;
     LinearLayout box=new LinearLayout(this);
     EditText name=field(box,"Nama",bot.name,false);
-    EditText emoji=field(box,"Emoji avatar",bot.emoji,false);
+    EditText emoji=field(box,"Emoji fallback (ikon bot otomatis dari nama)",bot.emoji,false);
     EditText role=field(box,"Peran / instruksi",bot.role,false);
     String[] modes={"demo","cli-claude","cli-codex","cli-antigravity","cli-gemini","cli-copilot","cli-grok","cli-muse","openai","anthropic","gemini","server","sub-chatgpt","sub-claude","sub-gemini","sub-copilot","sub-grok","sub-muse"};
     String[] labels={"Demo lokal","CLI resmi Claude Code (HP ini)","CLI resmi Codex/ChatGPT (HP ini)","CLI resmi Gemini/Antigravity (HP ini)","CLI resmi Gemini CLI (HP ini)","CLI resmi Copilot (HP ini)","CLI resmi Grok (HP ini, glibc)","CLI resmi Muse (HP ini, eksperimental)","API langsung (OpenAI-compatible)","Anthropic API","Google Gemini API","Server sendiri (opsional)","Langganan ChatGPT (OAuth eksperimental)","Langganan Claude (OAuth eksperimental)","Langganan Gemini (OAuth eksperimental)","Langganan Copilot (OAuth eksperimental)","Langganan Grok (OAuth eksperimental)","Langganan Muse (OAuth eksperimental)"};

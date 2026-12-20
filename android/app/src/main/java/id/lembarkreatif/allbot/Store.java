@@ -13,12 +13,8 @@ public class Store extends SQLiteOpenHelper {
     d.execSQL("CREATE TABLE bots(id INTEGER PRIMARY KEY,name TEXT,emoji TEXT,role TEXT,mode TEXT,model TEXT,base_url TEXT,server_bot TEXT)");
     d.execSQL("CREATE TABLE messages(id INTEGER PRIMARY KEY,bot_id INTEGER,frm TEXT,text TEXT,ts INTEGER)");
     d.execSQL("CREATE TABLE settings(k TEXT PRIMARY KEY,v TEXT)");
-    seed(d,"Ketua","🧭","Kamu Ketua tim AllBot. Rencanakan, bagi tugas, putuskan langkah berikutnya. Jawab singkat dan jelas.","demo","","","","ketua");
-    seed(d,"Konten","🎬","Kamu bot konten: naskah, hook, caption, jadwal. Bahasa Indonesia santai.","openai","gpt-4o-mini","https://api.openai.com/v1","","konten");
-    seed(d,"Riset","🔎","Kamu bot riset. Jawab dengan fakta dan sumber, tandai yang belum pasti.","gemini","gemini-2.5-flash","","","riset");
-    seed(d,"Coding","💻","Kamu bot coding. Beri kode yang jalan, jelaskan seperlunya.","anthropic","claude-sonnet-4-5","","","coding");
-    seed(d,"Claude Lokal","🟠","Bot Claude Code resmi yang jalan di terminal lokal HP ini.","cli-claude","","","","");
-    seed(d,"Server CLI","🖥️","Bot lewat server AllBot milikmu sendiri (opsional).","server","","","","server");
+    seed(d,"Chief","🧭","Kamu Chief tim AllBot. Pahami tujuan, bagi tugas ke Research/custom bot, gabungkan hasil, beri langkah berikutnya. Jawab singkat dan jelas.","demo","","","","chief");
+    seed(d,"Research","🔎","Kamu Research. Riset fakta, cek klaim, cantumkan sumber. Pisahkan fakta terverifikasi dari dugaan.","demo","","","","research");
   }
   void seed(SQLiteDatabase d,String n,String e,String r,String m,String mo,String b,String s,String sb){
     ContentValues v=new ContentValues();v.put("name",n);v.put("emoji",e);v.put("role",r);v.put("mode",m);v.put("model",mo);v.put("base_url",b);v.put("server_bot",sb);d.insert("bots",null,v);}

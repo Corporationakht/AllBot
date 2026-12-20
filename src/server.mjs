@@ -242,11 +242,11 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           const chief = members.find((b) => b.id === "chief") || members[0];
           line({ type: "moderator", text: `${chief.name} moderates: ${members.map((b) => b.name).join(", ")}` });
           for (const bot of members) {
-            line({ type: "group-bot", status: "started", botId: bot.id, botName: bot.name, emoji: bot.emoji });
+            line({ type: "group-bot", status: "started", botId: bot.id, botName: bot.name, emoji: bot.emoji, icon: bot.icon });
             const text = await runTracked(bot,
               buildPrompt(bot, [], `Group chat "${g.name}". Answer as ${bot.name}, briefly, adding your angle: ${message}`) + memoryPrompt());
             g.messages.push({ from: bot.id, botName: bot.name, text, at: now() });
-            line({ type: "group-bot", status: "done", botId: bot.id, botName: bot.name, emoji: bot.emoji, text });
+            line({ type: "group-bot", status: "done", botId: bot.id, botName: bot.name, emoji: bot.emoji, icon: bot.icon, text });
           }
           store.save();
           line({ type: "done" });

@@ -78,15 +78,15 @@ export async function runChiefTurn({ chief, bots, message, history, run, emit, b
 
   const results = await Promise.all(plan.map(async ({ bot, task, reason }) => {
     emit({ type: "delegation", status: "started", botId: bot.id, botName: bot.name,
-      emoji: bot.emoji || "🤖", task, reason });
+      emoji: bot.emoji || "🤖", icon: bot.icon, task, reason });
     try {
       const text = await run(bot, buildPrompt(bot, [], task), { delegated: true });
       emit({ type: "delegation", status: "done", botId: bot.id, botName: bot.name,
-        emoji: bot.emoji || "🤖", task, reason });
+        emoji: bot.emoji || "🤖", icon: bot.icon, task, reason });
       return { bot, task, text, ok: true };
     } catch (e) {
       emit({ type: "delegation", status: "error", botId: bot.id, botName: bot.name,
-        emoji: bot.emoji || "🤖", task, reason, error: e.message });
+        emoji: bot.emoji || "🤖", icon: bot.icon, task, reason, error: e.message });
       return { bot, task, text: `(failed: ${e.message})`, ok: false };
     }
   }));

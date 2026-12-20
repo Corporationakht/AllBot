@@ -8,6 +8,24 @@ const PALETTE = [
 ];
 const botColor = (bot) => PALETTE[[...bot.id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 const engineOf = (bot) => engines.find((e) => e.id === bot.engine);
+// Owner-supplied bot artwork (public/bots/*.png); emoji stays as fallback.
+const BOT_ICON_ALIASES = { content: "konten", writer: "penulis",
+  "research-plus": "research", riset: "research", ketua: "chief" };
+function botIcon(bot) {
+  if (bot?.icon) return bot.icon;
+  const key = String(bot?.id || bot?.name || "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const known = ["chief", "research", "konten", "server", "coding", "penulis", "data", "custom"];
+  return `bots/${BOT_ICON_ALIASES[key] || (known.includes(key) ? key : "custom")}.png`;
+}
+function paintAvatar(el, bot) {
+  el.innerHTML = "";
+  el.style.background = "#000";
+  const img = document.createElement("img");
+  img.src = botIcon(bot); img.alt = "";
+  img.onerror = () => { el.textContent = bot?.emoji || "🤖"; el.style.background = bot ? botColor(bot) : PALETTE[0]; };
+  el.append(img);
+}
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /* ---------- theme ---------- */
@@ -129,7 +147,7 @@ function bubble(text, cls = "", bot = current) {
   const av = document.createElement("div");
   av.className = "avatar";
   if (cls === "user") { av.textContent = "🧑"; av.style.background = "linear-gradient(135deg,#334155,#0f172a)"; }
-  else { av.textContent = bot?.emoji || "🤖"; av.style.background = bot ? botColor(bot) : PALETTE[0]; }
+  else paintAvatar(av, bot);
   const el = document.createElement("div");
   el.className = "msg";
   renderRich(el, text);
@@ -179,7 +197,7 @@ function paintWorkspace() {
     const val = document.createElement(code ? "code" : "div"); val.textContent = v;
     box.append(label, val);
   };
-  add("Bot", `${current.emoji || "🤖"} ${current.name}`);
+  add("Bot", current.name);
   add("Engine", current.engineName || current.engine);
   if (current.workspace) add("Folder on this device", current.workspace, true);
   if (current.role) add("Role", current.role);
@@ -196,8 +214,7 @@ function paintBots(filter = "") {
     b.dataset.id = bot.id;
     const e = engineOf(bot);
     b.innerHTML = `<span class="avatar"></span><span class="meta"><strong></strong><small></small></span><span class="dot${e?.installed ? " on" : ""}" title="${e?.installed ? "CLI ready" : "CLI not installed"}"></span>`;
-    const av = b.querySelector(".avatar");
-    av.textContent = bot.emoji || "🤖"; av.style.background = botColor(bot);
+    paintAvatar(b.querySelector(".avatar"), bot);
     b.querySelector("strong").textContent = bot.name;
     b.querySelector("small").textContent = bot.engineName || bot.engine;
     b.onclick = () => selectBot(bot);
@@ -205,7 +222,7 @@ function paintBots(filter = "") {
   }
   const picker = $("#botPicker");
   picker.innerHTML = bots.map((b) => `<option value="${b.id}"></option>`).join("");
-  [...picker.options].forEach((o, i) => o.textContent = `${bots[i].emoji || "🤖"} ${bots[i].name} · ${bots[i].engineName || bots[i].engine}`);
+  [...picker.options].forEach((o, i) => o.textContent = `${bots[i].name} · ${bots[i].engineName || bots[i].engine}`);
   if (current) picker.value = current.id;
 }
 
@@ -239,8 +256,8 @@ async function selectBot(bot) {
   document.body.classList.remove("panel-open");
   $("#botName").textContent = bot.name;
   $("#botEngine").textContent = `${bot.engineName || bot.engine}${bot.role ? " · " + bot.role.split(".")[0] : ""}`;
-  const av = $("#avatar");
-  av.textContent = bot.emoji || "🤖"; av.style.background = botColor(bot);
+  paintAvatar($("#avatar"), bot);
+  $("#pickerIcon").src = botIcon(bot);
   $("#botPicker").value = bot.id;
   paintBots($("#search").value);
   paintBotStatus();
@@ -298,9 +315,10 @@ $("#composer").onsubmit = async (ev) => {
     const label = evt.status === "done" ? "✅ done"
       : evt.status === "error" ? `⚠️ failed${evt.error ? ": " + evt.error : ""}`
       : "⏳ working…";
-    card.innerHTML = `<strong></strong><span></span><small></small>`;
-    card.querySelector("strong").textContent =
-      `${evt.emoji || "🤖"} Chief → ${evt.botName} · ${label}`;
+    card.innerHTML = `<strong><img class="delegation-icon" alt=""> <span class="delegation-title"></span></strong><span></span><small></small>`;
+    card.querySelector(".delegation-icon").src = evt.icon || botIcon({ id: evt.botId, name: evt.botName });
+    card.querySelector(".delegation-title").textContent =
+      `Chief → ${evt.botName} · ${label}`;
     card.querySelector("span").textContent = evt.reason || "";
     card.querySelector("small").textContent = evt.task || "";
     card.classList.toggle("done", evt.status === "done");
@@ -384,6 +402,7 @@ async function openBotForm(bot = null) {
     : "Create your own bot. Chief can delegate matching tasks to it. Saved on this device.";
   $("#bfName").value = bot?.name || "";
   $("#bfEmoji").value = bot?.emoji || "✨";
+  $("#bfIcon").value = botIcon(bot || {});
   $("#bfRole").value = bot?.role || "";
   $("#bfModel").value = bot?.model || "";
   $("#bfWorkspace").value = bot?.workspace || "";
@@ -399,6 +418,7 @@ $("#botForm").onsubmit = async (ev) => {
   ev.preventDefault();
   const body = {
     name: $("#bfName").value.trim(), emoji: $("#bfEmoji").value.trim(),
+    icon: $("#bfIcon").value,
     role: $("#bfRole").value.trim(), engine: $("#bfEngine").value,
     model: $("#bfModel").value.trim(), workspace: $("#bfWorkspace").value.trim(),
   };

@@ -22,17 +22,17 @@ export function createStore(options = {}) {
 }
 
 export const TEMPLATES = [
-  { id: "content", name: "Konten", emoji: "🎬", engine: "claude-code",
+  { id: "content", icon: "bots/konten.png", name: "Konten", emoji: "🎬", engine: "claude-code",
     role: "You plan and write social content: scripts, hooks, captions, posting schedules." },
-  { id: "server", name: "Server", emoji: "🖥️", engine: "codex",
+  { id: "server", icon: "bots/server.png", name: "Server", emoji: "🖥️", engine: "codex",
     role: "You maintain servers and deployments: services, disk, logs, safe changes." },
-  { id: "research-plus", name: "Riset Mendalam", emoji: "🔎", engine: "antigravity",
+  { id: "research-plus", icon: "bots/research.png", name: "Riset Mendalam", emoji: "🔎", engine: "antigravity",
     role: "You research deeply, verify facts, and always cite sources." },
-  { id: "coding", name: "Coding", emoji: "💻", engine: "codex",
+  { id: "coding", icon: "bots/coding.png", name: "Coding", emoji: "💻", engine: "codex",
     role: "You write, review, and test code. Small safe changes, explain trade-offs." },
-  { id: "writer", name: "Penulis", emoji: "✍️", engine: "claude-code",
+  { id: "writer", icon: "bots/penulis.png", name: "Penulis", emoji: "✍️", engine: "claude-code",
     role: "You write and edit articles in the user's voice." },
-  { id: "data", name: "Data", emoji: "📊", engine: "codex",
+  { id: "data", icon: "bots/data.png", name: "Data", emoji: "📊", engine: "codex",
     role: "You analyse data, spreadsheets, and numbers, and explain them simply." },
 ];
 

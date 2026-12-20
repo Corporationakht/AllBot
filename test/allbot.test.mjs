@@ -94,3 +94,27 @@ test("custom bot creation and engine swap persist to config", async () => {
     assert.equal(dup.status, 409);
   } finally { server.close(); }
 });
+
+test("owner logo + bot icons are wired into config, templates, and UI", async () => {
+  const { botIcon } = await import("../src/config.mjs");
+  const { TEMPLATES } = await import("../src/store.mjs");
+  const { existsSync } = await import("node:fs");
+  const cfg = loadConfig();
+  assert.deepEqual(cfg.bots.map((b) => b.icon), ["bots/chief.png", "bots/research.png"]);
+  assert.equal(botIcon({ name: "Apa Saja" }), "bots/custom.png");
+  assert.equal(botIcon({ id: "writer" }), "bots/penulis.png");
+  for (const t of TEMPLATES) assert.match(t.icon, /^bots\/(konten|server|research|coding|penulis|data)\.png$/);
+  for (const f of ["brand/allbot-logo.png", "brand/bot-icons-sheet.png",
+    "public/icons/icon-16.png", "public/icons/icon-512.png",
+    "public/icons/icon-maskable-512.png", "public/apple-touch-icon.png",
+    "public/favicon.ico", "public/bots/chief.png", "public/bots/research.png",
+    "public/bots/custom.png",
+    "android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png",
+    "android/app/src/main/res/drawable-nodpi/bot_chief.png"]) {
+    assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
+  }
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /icons\/icon-192\.png/);
+  assert.match(html, /bots\/chief\.png/);
+  assert.doesNotMatch(html, /icon\.svg/);
+});

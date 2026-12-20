@@ -1,76 +1,90 @@
 #!/usr/bin/env python3
-"""Render AllBot icon PNGs/favicon from the geometry in brand/allbot-icon.svg.
+"""Render AllBot app + bot icons from the owner-supplied master artwork.
 
-Dev-only helper (needs Pillow). The committed PNGs are the deliverable;
-re-run this only when the logo changes:  python3 scripts/make-icons.py
+Masters (committed in brand/):
+  brand/allbot-logo.png      app logo (gradient bubble, star eyes, black bg)
+  brand/bot-icons-sheet.png  4x2 sheet: Chief, Research, Konten, Server /
+                             Coding, Penulis, Data, Custom (labels below icons)
+
+Outputs: public/icons/*, public/bots/*, public/favicon.ico,
+public/apple-touch-icon.png, brand/bots/*, Android launcher foreground and
+bot drawables. The black tile is kept (rounded) so the white star eyes stay
+readable on light themes; only the corners outside the tile are transparent.
+
+Dev-only helper (needs Pillow):  python3 scripts/make-icons.py
 """
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SS = 4  # supersample factor
-VIOLET, BLUE, TEAL, AMBER, WHITE = (109, 74, 255), (59, 91, 255), (0, 179, 164), (255, 176, 32), (255, 255, 255)
+BOT_NAMES = ["chief", "research", "konten", "server",
+             "coding", "penulis", "data", "custom"]
+BLACK = (0, 0, 0, 255)
 
+def content_bbox(img, threshold=35):
+    gray = img.convert("L").point(lambda v: 255 if v > threshold else 0)
+    box = gray.getbbox()
+    if not box:
+        raise ValueError("no content found in master artwork")
+    return box
 
-def lerp(a, b, t):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+def square_tile(mark, size, mark_fraction=0.78, radius_fraction=0.22, background=BLACK):
+    tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    inset = 0 if background else round(size * 0.14)
+    side = size - 2 * inset
+    mask = Image.new("L", (side, side), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, side - 1, side - 1], radius=round(side * radius_fraction), fill=255)
+    base = Image.new("RGBA", (side, side), BLACK)
+    target = round(side * mark_fraction)
+    fitted = mark.copy()
+    fitted.thumbnail((target, target), Image.LANCZOS)
+    base.alpha_composite(fitted, ((side - fitted.width) // 2,
+                                  (side - fitted.height) // 2))
+    tile.paste(base, (inset, inset), mask)
+    return tile
 
+def logo_mark():
+    img = Image.open(ROOT / "brand" / "allbot-logo.png").convert("RGBA")
+    return img.crop(content_bbox(img))
 
-def gradient(size):
-    img = Image.new("RGB", (size, size))
-    px = img.load()
-    for y in range(size):
-        for x in range(size):
-            t = (x + y) / (2 * size)
-            px[x, y] = lerp(VIOLET, BLUE, t * 2) if t < 0.5 else lerp(BLUE, TEAL, (t - 0.5) * 2)
-    return img
-
-
-def draw(size, tile=True, pad=0.0):
-    """Draw the logo at `size` px. pad = fraction of safe-zone padding (maskable)."""
-    s = size * SS
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    if tile:
-        mask = Image.new("L", (s, s), 0)
-        ImageDraw.Draw(mask).rounded_rectangle([0, 0, s - 1, s - 1], radius=s * 116 / 512, fill=255)
-        img.paste(gradient(s).convert("RGBA"), (0, 0), mask)
-        sheen = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-        sp = sheen.load()
-        for y in range(s):
-            a = max(0, int(71 * (1 - y / (s * 0.45)))) if y < s * 0.45 else 0
-            for x in range(s):
-                sp[x, y] = (255, 255, 255, a)
-        img.alpha_composite(Image.composite(sheen, Image.new("RGBA", (s, s), (0, 0, 0, 0)), mask))
-    d = ImageDraw.Draw(img)
-    k = s / 512 * (1 - 2 * pad)
-    o = s * pad
-
-    def X(v):
-        return o + v * k
-
-    # chat bubble + tail
-    d.rounded_rectangle([X(100), X(101), X(412), X(333)], radius=75 * k, fill=WHITE)
-    d.polygon([(X(140), X(310)), (X(214), X(333)), (X(152), X(398)), (X(126), X(392))], fill=WHITE)
-    for cx, color in [(176, VIOLET), (256, TEAL), (336, AMBER)]:
-        d.ellipse([X(cx - 34), X(183), X(cx + 34), X(251)], fill=color)
-        d.ellipse([X(cx - 22), X(195), X(cx - 2), X(215)], fill=(255, 255, 255, 230))
-    return img.resize((size, size), Image.LANCZOS)
-
+def bot_marks():
+    sheet = Image.open(ROOT / "brand" / "bot-icons-sheet.png").convert("RGBA")
+    w, h = sheet.size
+    marks = {}
+    for i, name in enumerate(BOT_NAMES):
+        col, row = i % 4, i // 4
+        # Icon bands exclude the name labels printed under each icon.
+        top, bottom = [(0, int(h * 0.382)), (h // 2, int(h * 0.818))][row]
+        cell = sheet.crop((col * w // 4 + 4, top,
+                           (col + 1) * w // 4 - 4, bottom))
+        marks[name] = cell.crop(content_bbox(cell))
+    return marks
 
 def main():
+    mark = logo_mark()
     icons = ROOT / "public" / "icons"
     icons.mkdir(parents=True, exist_ok=True)
     for size in (16, 32, 64, 128, 192, 256, 512):
-        draw(size).save(icons / f"icon-{size}.png")
-    draw(512, pad=0.10).save(icons / "icon-maskable-512.png")
-    draw(180).save(ROOT / "public" / "apple-touch-icon.png")
-    draw(256).save(ROOT / "public" / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-    # Android adaptive-icon foreground (transparent, safe-zone padded)
+        square_tile(mark, size).save(icons / f"icon-{size}.png")
+    square_tile(mark, 512, mark_fraction=0.62, radius_fraction=0).save(
+        icons / "icon-maskable-512.png")
+    square_tile(mark, 180, radius_fraction=0).save(
+        ROOT / "public" / "apple-touch-icon.png")
+    square_tile(mark, 256).save(ROOT / "public" / "favicon.ico",
+                                sizes=[(16, 16), (32, 32), (48, 48)])
     fg = ROOT / "android/app/src/main/res/drawable-nodpi"
     fg.mkdir(parents=True, exist_ok=True)
-    draw(432, tile=False, pad=0.16).save(fg / "ic_launcher_foreground.png")
-    print("icons written to", icons)
-
+    square_tile(mark, 432, background=None).save(fg / "ic_launcher_foreground.png")
+    brand_bots = ROOT / "brand" / "bots"
+    public_bots = ROOT / "public" / "bots"
+    brand_bots.mkdir(parents=True, exist_ok=True)
+    public_bots.mkdir(parents=True, exist_ok=True)
+    for name, bot_mark in bot_marks().items():
+        square_tile(bot_mark, 512).save(brand_bots / f"{name}.png")
+        square_tile(bot_mark, 256).save(public_bots / f"{name}.png")
+        square_tile(bot_mark, 192).save(fg / f"bot_{name}.png")
+    print("icons written:", icons, public_bots, fg)
 
 if __name__ == "__main__":
     main()

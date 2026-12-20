@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/icon.svg" width="96" height="96" alt="Logo AllBot">
+<img src="public/icons/icon-192.png" width="96" height="96" alt="Logo AllBot">
 
 # AllBot
 
@@ -21,7 +21,7 @@ akun, RAM, dan penyimpanannya sendiri.
 
 <img src="docs/assets/allbot-ui.svg" width="920" alt="UI desktop AllBot: bot Chief dan Research, tombol fitur, chat, dan panel akun AI / notifikasi / usage / sync (tema terang)">
 
-<sub>Mock UI aplikasi web — daftar Chief + Research, tombol fitur, chat, dan panel akun/notifikasi/usage/sync (tema terang; tema gelap juga tersedia). Tanpa aset pihak ketiga.</sub>
+<sub>Mock UI aplikasi web — daftar Chief + Research, tombol fitur, chat, dan panel akun/notifikasi/usage/sync (tema terang; tema gelap juga tersedia). Logo dan ikon tiap bot: artwork bubble gradasi dari pemilik (master di `brand/`).</sub>
 
 </div>
 
@@ -36,8 +36,8 @@ punya nama, peran, dan folder kerjanya sendiri:
 
 | Bot | Engine | Tugas |
 |---|---|---|
-| 🧭 **Chief** | Claude Code | Chat awal; merencanakan, mendelegasikan, menggabungkan hasil |
-| 🔎 **Research** | Antigravity | Fakta, sumber, cek klaim |
+| <img src="public/bots/chief.png" width="28" height="28" alt=""> **Chief** | Claude Code | Chat awal; merencanakan, mendelegasikan, menggabungkan hasil |
+| <img src="public/bots/research.png" width="28" height="28" alt=""> **Research** | Antigravity | Fakta, sumber, cek klaim |
 
 AllBot mulai hanya dengan **Chief** dan **Research**, dan chat langsung
 terbuka ke Chief. Pakai **＋ Custom bot** di bawah daftar bot untuk menambah

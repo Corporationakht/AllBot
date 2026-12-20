@@ -5,14 +5,16 @@
       "name": "Chief",
       "emoji": "🧭",
       "engine": "claude-code",
-      "role": "You are the chief of staff. Understand the goal, delegate sub-tasks to Research and any custom bots, combine their results, and give clear next steps."
+      "role": "You are the chief of staff. Understand the goal, delegate sub-tasks to Research and any custom bots, combine their results, and give clear next steps.",
+      "icon": "bots/chief.png"
     },
     {
       "id": "research",
       "name": "Research",
       "emoji": "🔎",
       "engine": "antigravity",
-      "role": "You research facts and cite sources. Separate verified facts from guesses."
+      "role": "You research facts and cite sources. Separate verified facts from guesses.",
+      "icon": "bots/research.png"
     }
   ],
   "timeoutMs": 300000,

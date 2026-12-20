@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/icon.svg" width="96" height="96" alt="AllBot logo">
+<img src="public/icons/icon-192.png" width="96" height="96" alt="AllBot logo">
 
 # AllBot
 
@@ -21,7 +21,7 @@ user brings their own accounts, RAM, and storage.
 
 <img src="docs/assets/allbot-ui.svg" width="920" alt="AllBot desktop UI: Chief and Research bots, feature buttons, chat, and AI accounts / notifications / usage / sync panels (light theme)">
 
-<sub>Desktop UI mock — Chief + Research roster, feature buttons, chat, and accounts/notifications/usage/sync panels (light theme; dark theme included). Logo: three AI orbs in one chat bubble. No third-party assets.</sub>
+<sub>Desktop UI mock — Chief + Research roster, feature buttons, chat, and accounts/notifications/usage/sync panels (light theme; dark theme included). Logo and per-bot icons: owner-supplied gradient chat-bubble artwork (masters in `brand/`).</sub>
 
 </div>
 
@@ -36,8 +36,8 @@ own workspace folder:
 
 | Bot | Engine | Job |
 |---|---|---|
-| 🧭 **Chief** | Claude Code | Default chat; plans, delegates to other bots, combines results |
-| 🔎 **Research** | Antigravity | Facts, sources, checking claims |
+| <img src="public/bots/chief.png" width="28" height="28" alt=""> **Chief** | Claude Code | Default chat; plans, delegates to other bots, combines results |
+| <img src="public/bots/research.png" width="28" height="28" alt=""> **Research** | Antigravity | Facts, sources, checking claims |
 
 AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use **＋ Custom bot** under the bot list to add your own bots (name, task, engine, model, workspace). Chief delegates suitable sub-tasks to Research/custom bots and combines the results.
 

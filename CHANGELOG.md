@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to AllBot are documented here. The format is based
+on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+(0.x = beta: minor bumps may break things).
+
+Release notes for a new version can be drafted from git history with
+`node scripts/release.mjs --update-changelog` (see
+[docs/DOWNLOAD.md](docs/DOWNLOAD.md)).
+
+## [Unreleased]
+
+### Added
+
+- Desktop scaffold in `desktop/`: a locked-down Electron shell
+  (contextIsolation, no Node in the renderer, no preload) that runs
+  the local AllBot server on `127.0.0.1` and opens it in a window.
+  electron-builder config for Windows (NSIS + portable), macOS
+  (dmg + zip) and Linux (AppImage + deb). Build-it-yourself for now —
+  no signed installers yet. See [docs/DESKTOP.md](docs/DESKTOP.md).
+- PWA installability: `public/sw.js` service worker (app-shell cache
+  only, `/api/` is never cached) and a completed
+  `public/manifest.webmanifest` (id/scope/lang/categories, theme color
+  aligned with the UI). Registration snippet still needs wiring into
+  the page — see [docs/DOWNLOAD.md](docs/DOWNLOAD.md).
+- Release helper `scripts/release.mjs`: source tarball via the system
+  `tar` (secrets and user data excluded), SHA-256 checksum file, and
+  release notes drafted from `git log`. Supports `--dry-run`.
+- Download guide [docs/DOWNLOAD.md](docs/DOWNLOAD.md) and desktop
+  guide [docs/DESKTOP.md](docs/DESKTOP.md).
+
+## [0.1.0]
+
+First public beta baseline. (No tagged release yet — the version in
+`package.json` is `0.1.0`; this section summarises what that baseline
+contains.)
+
+### Added
+
+- One chat UI for a team of AI bots, each pinned to a provider's
+  official CLI (Claude Code, Codex, Antigravity, …) signed in with
+  your own subscription, running locally on your own device.
+- Default team of exactly two bots — **Chief** (plans, delegates,
+  combines) and **Research** (facts and sources) — plus ＋ Custom bot.
+- Friendly sign-in with Clerk (Google / email), verified server-side,
+  with an optional email allowlist; local/demo mode when Clerk is not
+  configured.
+- Shared memory, scheduled tasks + notifications, file/image
+  attachments with authenticated download, voice input and spoken
+  replies (browser speech APIs), group chat moderated by Chief,
+  keyword-based action approvals, history search, phone ↔ laptop sync
+  via your own server, bot templates, and a usage/quota estimate with
+  Chief auto-pick. Honest limits per feature:
+  [docs/FEATURES.md](docs/FEATURES.md).
+- Zero-dependency Node.js ≥ 20 server (`npm start`, binds
+  `127.0.0.1:8787` by default) and responsive web/PWA UI with
+  light/dark themes.
+- Android app under `android/` (separate from the desktop scaffold).

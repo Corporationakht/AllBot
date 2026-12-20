@@ -19,6 +19,16 @@ AllBot cloud.
 | Phone ↔ laptop sync (Clerk + your server) | 🔄 Sync panel | ✅ same-server |
 | Bot templates | 🧩 Templates | ✅ |
 | Usage / quota estimate + Chief auto-pick | 📊 Usage & quota panel | ✅ estimate only |
+| Connectors (GitHub/Telegram/webhook/RSS/Google/WhatsApp/Zernio) | 🔌 Connectors | ✅ token/OAuth, approval for sensitive |
+| Browser agent (open/read/form/screenshot) | 🌐 Browser, `/browse` | ✅ screenshot needs Chromium |
+| Computer control safe list + audit | 🖥️ Computer, `/computer` | ✅ approval every run |
+| Skills per bot | 🎒 Skills | ✅ folder skills |
+| Onboarding | first open | ✅ |
+| Web Push + in-app notifications | 💾 Backup & push | ✅ push needs VAPID |
+| Backup export/import (no tokens) | 💾 Backup & push | ✅ |
+| Engine fallback per bot | bot settings | ✅ logged |
+| Desktop Electron scaffold + PWA | `desktop/` | 🧪 scaffold, build on each OS |
+| Release script + update check | 💾 Backup & push, `scripts/release.mjs` | ✅ |
 
 ## The default team: Chief + Research
 
@@ -282,3 +292,28 @@ Provider credentials never enter these files — they stay inside each
 provider's official CLI. See [ARCHITECTURE.md](ARCHITECTURE.md) for the
 request flow and security model, and [ROADMAP.md](ROADMAP.md) for what's
 next.
+
+## Connectors, browser, computer, skills
+
+See [CONNECTORS.md](CONNECTORS.md), [BROWSER-AGENT.md](BROWSER-AGENT.md),
+[COMPUTER-CONTROL.md](COMPUTER-CONTROL.md), and `skills/README.md`.
+Honest limits: connector tokens live in `data/allbot-store.json` on your
+server (protect that file; it is git-ignored via `data/`), Google needs
+your own OAuth client, WhatsApp/Zernio need their paid/API accounts,
+browser screenshots need a local Chromium/Chrome, computer control is a
+fixed safe-command list (not arbitrary shell, no mouse/keyboard control),
+and skills are prompt packs, not sandboxed code plugins.
+
+## Onboarding, push, backup, fallback, desktop, releases
+
+First open shows a short onboarding (sign-in → connect AI → template →
+chat with Chief); it can be dismissed and is remembered. Web Push needs
+`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` on the server plus
+HTTPS; without them, notifications stay in-app. Backup export contains
+bots/chat/memory/schedules/groups/settings and **never connector tokens**;
+import replaces those collections. Engine fallback retries the bot's
+fallback engines in order and records switches in the fallback log/audit.
+Desktop is an Electron scaffold in `desktop/` (build per OS; unsigned
+builds warn on Windows/macOS) plus the installable PWA. Releases:
+`node scripts/release.mjs` builds a tarball + SHA-256 + changelog entry;
+the app checks GitHub Releases for a newer version.

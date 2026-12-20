@@ -83,6 +83,31 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
   (Local estimate only — AllBot can't read provider subscription quotas.)
 - 🔄 **Phone ↔ laptop sync** — same Clerk account + your own server =
   same bots, history, memory, and schedules on every screen.
+- 🔌 **Connectors** — GitHub, Telegram bot, webhook, RSS/web fetch,
+  Google Gmail/Calendar/Drive (OAuth), WhatsApp Business, Zernio. Tokens
+  stay on your server; sensitive actions ask approval. In chat:
+  `/connector github me`. See [docs/CONNECTORS.md](docs/CONNECTORS.md).
+- 🌐 **Browser agent** — open a URL, read text/links/forms, screenshot when
+  Chromium is installed, submit simple forms with approval. In chat:
+  `/browse https://…`. See [docs/BROWSER-AGENT.md](docs/BROWSER-AGENT.md).
+- 🖥️ **Computer control (safe list)** — date/disk/memory/git-status style
+  commands only, approval every run, audit log. No arbitrary shell.
+  See [docs/COMPUTER-CONTROL.md](docs/COMPUTER-CONTROL.md).
+- 🎒 **Skills** — folder skills (`SKILL.md` + `skill.json`): Konten, Saham,
+  Server, Coding, Riset. Enable per bot in the 🎒 Skills dialog.
+- 👋 **Onboarding** — first open guides sign-in, connecting AI accounts,
+  and picking a template.
+- 🔔 **Push notifications** — Web Push when VAPID keys are configured,
+  in-app notifications always.
+- 💾 **Backup export/import** — bots, chat, memory, schedules, groups,
+  settings as one JSON file. **Tokens are never exported.**
+- ↪️ **Engine fallback** — per-bot fallback engine order; on error/quota
+  AllBot retries the next engine and logs the switch.
+- 💻 **Desktop app scaffold** — Electron wrapper for Windows/Mac/Linux in
+  `desktop/`, plus installable PWA. See [docs/DESKTOP.md](docs/DESKTOP.md).
+- ⬇️ **Releases** — download page, release script with checksums, changelog,
+  in-app update check against GitHub Releases.
+  See [docs/DOWNLOAD.md](docs/DOWNLOAD.md).
 - 🧪 **Try before you connect** — a built-in mock bot lets you explore the UI
   with no account, and `npm run check-engines` shows which CLIs are installed
   and signed in.
@@ -295,6 +320,9 @@ belong to their owners.
 - [x] History search across bots, bot templates
 - [x] Phone ↔ laptop sync via Clerk + your own server
 - [x] Usage/quota estimate + Chief auto-pick of a freer engine
+- [x] Connectors, browser agent, safe computer control, skills
+- [x] Onboarding, Web Push, backup export/import, engine fallback
+- [x] Desktop (Electron) scaffold + installable PWA, release tooling
 - [ ] Engine session resume instead of history replay
 - [ ] Multi-user with per-user bot rosters
 - [ ] One-command VPS installer with tunnel + HTTPS

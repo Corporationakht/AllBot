@@ -1,81 +1,114 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title desc">
-<title id="title">AllBot desktop UI</title><desc id="desc">Three-column AllBot web UI: bot roster, chat, and AI accounts panel. Light theme.</desc>
+<title id="title">AllBot desktop UI</title><desc id="desc">Three-column AllBot web UI: Chief and Research bot roster with feature buttons, chat with delegation, and AI accounts, notifications, usage and sync panels. Light theme.</desc>
 <defs><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d4aff"/><stop offset=".55" stop-color="#3b5bff"/><stop offset="1" stop-color="#00b3a4"/></linearGradient>
 <linearGradient id="av0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d4aff"/><stop offset="1" stop-color="#3b5bff"/></linearGradient>
 <linearGradient id="av1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00b3a4"/><stop offset="1" stop-color="#0a9d74"/></linearGradient>
-<linearGradient id="av2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb020"/><stop offset="1" stop-color="#ff7a45"/></linearGradient>
-<linearGradient id="av3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ec4899"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
-<linearGradient id="av4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0ea5e9"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
-<linearGradient id="av5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f43f5e"/><stop offset="1" stop-color="#f97316"/></linearGradient>
-<clipPath id="win"><rect x="1" y="1" width="1278" height="798" rx="20"/></clipPath><style>text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#17171f}.muted{fill:#6d6d7c}.small{font-size:12.5px}.name{font-size:15px;font-weight:600}.body{font-size:14.5px}</style></defs><g clip-path="url(#win)">
-<rect width="1280" height="800" fill="#f3f3f7"/>
-<rect width="300" height="800" fill="#fafafc"/><line x1="300" y1="0" x2="300" y2="800" stroke="#e5e5ee"/>
+<clipPath id="win"><rect x="1" y="1" width="1278" height="798" rx="20"/></clipPath>
+<style>text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#17171f}.muted{fill:#6d6d7c}</style></defs>
+<g clip-path="url(#win)"><rect width="1280" height="800" fill="#f3f3f7"/>
+<rect width="300" height="800" fill="#fafafc"/><rect x="940" width="340" height="800" fill="#fafafc"/>
+<line x1="300" y1="0" x2="300" y2="800" stroke="#e5e5ee"/><line x1="940" y1="0" x2="940" y2="800" stroke="#e5e5ee"/>
 <g transform="translate(16,14) scale(0.082)"><rect width="512" height="512" rx="116" fill="url(#brand)"/><path fill="#fff" d="M126 392l14-82c-23.4-12.3-40-36.9-40-52V176c0-41.4 33.6-75 75-75h162c41.4 0 75 33.6 75 75v82c0 41.4-33.6 75-75 75H214l-62 65c-8.5 8.9-24.6 2.8-26-6z"/><circle cx="176" cy="217" r="34" fill="#6d4aff"/><circle cx="256" cy="217" r="34" fill="#00b3a4"/><circle cx="336" cy="217" r="34" fill="#ffb020"/></g>
-<text x="68" y="36" font-size="17" font-weight="700">AllBot</text><text x="68" y="54" class="muted small">One app, every AI you own</text><text x="272" y="44" font-size="16">🌙</text>
-<rect x="14" y="76" width="172" height="36" rx="12" fill="#fff" stroke="#e5e5ee"/><text x="28" y="99" class="muted small">🔍 Search bots (Ctrl+K)</text>
-<rect x="194" y="76" width="92" height="36" rx="12" fill="#6d4aff"/><text x="240" y="99" fill="#fff" font-size="13" font-weight="600" text-anchor="middle">＋ New bot</text>
-<text x="18" y="140" font-size="11" font-weight="700" letter-spacing="1.2" class="muted">YOUR AI TEAM</text>
-<rect x="10" y="152" width="280" height="60" rx="14" fill="#fff" stroke="#e5e5ee"/>
-<rect x="20" y="161" width="42" height="42" rx="13" fill="url(#av0)"/><text x="41" y="189" font-size="20" text-anchor="middle">🧭</text>
-<text x="74" y="179" class="name">Ketua</text><text x="74" y="198" class="muted small">Claude Code · chief of staff</text>
-<circle cx="272" cy="182" r="4.5" fill="#0a9d74"/>
-<rect x="20" y="227" width="42" height="42" rx="13" fill="url(#av1)"/><text x="41" y="255" font-size="20" text-anchor="middle">🎬</text>
-<text x="74" y="245" class="name">Konten</text><text x="74" y="264" class="muted small">Claude Code · scripts &amp; hooks</text>
-<circle cx="272" cy="248" r="4.5" fill="#0a9d74"/>
-<rect x="20" y="293" width="42" height="42" rx="13" fill="url(#av2)"/><text x="41" y="321" font-size="20" text-anchor="middle">🖥️</text>
-<text x="74" y="311" class="name">Server</text><text x="74" y="330" class="muted small">Codex · VPS &amp; deployments</text>
-<circle cx="272" cy="314" r="4.5" fill="#0a9d74"/>
-<rect x="20" y="359" width="42" height="42" rx="13" fill="url(#av3)"/><text x="41" y="387" font-size="20" text-anchor="middle">🔎</text>
-<text x="74" y="377" class="name">Riset</text><text x="74" y="396" class="muted small">Antigravity · facts &amp; sources</text>
-<circle cx="272" cy="380" r="4.5" fill="#0a9d74"/>
-<rect x="20" y="425" width="42" height="42" rx="13" fill="url(#av4)"/><text x="41" y="453" font-size="20" text-anchor="middle">💻</text>
-<text x="74" y="443" class="name">Coding</text><text x="74" y="462" class="muted small">Codex · write &amp; review code</text>
-<circle cx="272" cy="446" r="4.5" fill="#0a9d74"/>
-<rect x="20" y="491" width="42" height="42" rx="13" fill="url(#av5)"/><text x="41" y="519" font-size="20" text-anchor="middle">🤖</text>
-<text x="74" y="509" class="name">Demo</text><text x="74" y="528" class="muted small">Mock · try the UI</text>
-<line x1="0" y1="716" x2="300" y2="716" stroke="#e5e5ee"/><rect x="14" y="730" width="272" height="40" rx="11" fill="#fff" stroke="#e5e5ee"/><text x="150" y="755" font-size="13" font-weight="600" text-anchor="middle">🔑 AI accounts &amp; CLI status</text>
-<rect x="300" width="660" height="800" fill="#f3f3f7"/><rect x="300" width="660" height="64" fill="#ffffff" opacity=".85"/><line x1="300" y1="64" x2="960" y2="64" stroke="#e5e5ee"/>
-<rect x="318" y="12" width="40" height="40" rx="12" fill="url(#av0)"/><text x="338" y="39" font-size="19" text-anchor="middle">🧭</text>
-<text x="370" y="30" class="name">Ketua</text><text x="370" y="49" class="muted small">Claude Code · chief of staff</text>
-<rect x="820" y="20" width="118" height="24" rx="12" fill="#e2f4ee"/><text x="879" y="36" font-size="11.5" font-weight="700" fill="#0a9d74" text-anchor="middle">● Claude Code ready</text>
-<rect x="356" y="96" width="452" height="76" rx="18" fill="#fff" stroke="#e5e5ee"/><text x="376" y="128" class="body">Hi, I'm Ketua. Give me a goal and I'll break it into</text>
-<text x="376" y="150" class="body">tasks for the team — Konten, Server, Riset, Coding.</text>
-<rect x="316" y="98" width="32" height="32" rx="10" fill="url(#av0)"/><text x="332" y="120" font-size="15" text-anchor="middle">🧭</text>
-<rect x="520" y="194" width="392" height="52" rx="18" fill="#6d4aff"/><text x="540" y="226" class="body" fill="#fff">Plan tomorrow's three videos and check the VPS disk.</text>
-<rect x="924" y="196" width="32" height="32" rx="10" fill="#334155"/><text x="940" y="218" font-size="15" text-anchor="middle">🧑</text>
-<rect x="356" y="268" width="452" height="76" rx="18" fill="#fff" stroke="#e5e5ee"/><text x="376" y="300" class="body">Done. Konten drafts hooks at 09:00, Riset verifies</text>
-<text x="376" y="322" class="body">facts, Server reports disk at 66% — no action needed.</text>
-<rect x="316" y="270" width="32" height="32" rx="10" fill="url(#av0)"/><text x="332" y="292" font-size="15" text-anchor="middle">🧭</text>
-<rect x="330" y="612" width="192" height="34" rx="17" fill="#fff" stroke="#e5e5ee"/><text x="426" y="634" font-size="12.5" text-anchor="middle">What can you do?</text>
-<rect x="535" y="612" width="192" height="34" rx="17" fill="#fff" stroke="#e5e5ee"/><text x="631" y="634" font-size="12.5" text-anchor="middle">Give me today's plan</text>
-<rect x="740" y="612" width="192" height="34" rx="17" fill="#fff" stroke="#e5e5ee"/><text x="836" y="634" font-size="12.5" text-anchor="middle">Summarize my project</text>
-<rect x="330" y="662" width="600" height="104" rx="22" fill="#fff" stroke="#e5e5ee"/>
-<text x="352" y="696" class="muted body">Message your bot…</text>
-<rect x="346" y="716" width="238" height="32" rx="16" fill="#fafafc" stroke="#e5e5ee"/><text x="362" y="737" font-size="12.5" font-weight="600">🤖 Ketua · Claude Code ▾</text>
-<text x="858" y="737" class="muted small" text-anchor="end">Enter to send</text><circle cx="898" cy="732" r="19" fill="#6d4aff"/><text x="898" y="739" fill="#fff" font-size="15" text-anchor="middle">➤</text>
-<rect x="960" width="320" height="800" fill="#fafafc"/><line x1="960" y1="0" x2="960" y2="800" stroke="#e5e5ee"/>
-<rect x="976" y="16" width="288" height="330" rx="16" fill="#fff" stroke="#e5e5ee"/>
-<text x="992" y="46" font-size="14" font-weight="700">🔑 AI accounts</text>
-<text x="992" y="68" class="muted small">Official CLIs sign in and run locally</text><text x="992" y="86" class="muted small">on this device. AllBot is the bridge.</text>
-<circle cx="1002" cy="114" r="4.5" fill="#0a9d74"/><text x="1018" y="119" font-size="13.5" font-weight="600">Claude Code</text>
-<rect x="1146" y="104" width="104" height="22" rx="11" fill="#e2f4ee"/><text x="1198" y="119" font-size="10.5" font-weight="700" fill="#0a9d74" text-anchor="middle">Ready</text>
-<circle cx="1002" cy="158" r="4.5" fill="#0a9d74"/><text x="1018" y="163" font-size="13.5" font-weight="600">Codex</text>
-<rect x="1146" y="148" width="104" height="22" rx="11" fill="#e2f4ee"/><text x="1198" y="163" font-size="10.5" font-weight="700" fill="#0a9d74" text-anchor="middle">Ready</text>
-<circle cx="1002" cy="202" r="4.5" fill="#0a9d74"/><text x="1018" y="207" font-size="13.5" font-weight="600">Antigravity / Gemini</text>
-<rect x="1146" y="192" width="104" height="22" rx="11" fill="#e2f4ee"/><text x="1198" y="207" font-size="10.5" font-weight="700" fill="#0a9d74" text-anchor="middle">Ready</text>
-<circle cx="1002" cy="246" r="4.5" fill="#0a9d74"/><text x="1018" y="251" font-size="13.5" font-weight="600">Muse</text>
-<rect x="1146" y="236" width="104" height="22" rx="11" fill="#e2f4ee"/><text x="1198" y="251" font-size="10.5" font-weight="700" fill="#0a9d74" text-anchor="middle">Ready</text>
-<circle cx="1002" cy="290" r="4.5" fill="#c9c9d6"/><text x="1018" y="295" font-size="13.5" font-weight="600">GitHub Copilot</text>
-<rect x="1146" y="280" width="104" height="22" rx="11" fill="#efeaff"/><text x="1198" y="295" font-size="10.5" font-weight="700" fill="#6d6d7c" text-anchor="middle">Not installed</text>
-<rect x="992" y="302" width="256" height="34" rx="11" fill="#fff" stroke="#e5e5ee"/><text x="1120" y="324" font-size="13" font-weight="600" text-anchor="middle">↻ Refresh status</text>
-<rect x="976" y="362" width="288" height="150" rx="16" fill="#fff" stroke="#e5e5ee"/>
-<text x="992" y="392" font-size="14" font-weight="700">📁 Workspace</text>
-<text x="992" y="418" font-size="10.5" font-weight="700" letter-spacing="1" class="muted">BOT</text><text x="992" y="438" font-size="13.5">🧭 Ketua · Claude Code</text>
-<text x="992" y="464" font-size="10.5" font-weight="700" letter-spacing="1" class="muted">FOLDER ON THIS DEVICE</text><rect x="992" y="474" width="214" height="24" rx="7" fill="#fafafc" stroke="#e5e5ee"/><text x="1000" y="490" font-size="12">data/workspaces/ketua</text>
-<rect x="976" y="528" width="288" height="180" rx="16" fill="#fff" stroke="#e5e5ee"/>
-<text x="992" y="558" font-size="14" font-weight="700">⚡ Activity</text>
-<text x="992" y="590" class="muted small">00:21</text><text x="1040" y="590" font-size="13">Ketua replied</text>
-<text x="992" y="624" class="muted small">00:20</text><text x="1040" y="624" font-size="13">Ketua is working…</text>
-<text x="992" y="658" class="muted small">00:18</text><text x="1040" y="658" font-size="13">Engines checked · 4 ready</text>
-<rect x="976" y="724" width="288" height="40" rx="11" fill="#fff" stroke="#e5e5ee"/><text x="1120" y="749" font-size="13" class="muted" text-anchor="middle">&gt;_ Terminal (advanced)</text>
-</g><rect x="1" y="1" width="1278" height="798" rx="20" fill="none" stroke="#e5e5ee"/></svg>
+<text x="68" y="36" font-size="17" font-weight="700">AllBot</text>
+<text x="68" y="54" font-size="12.5" class="muted">One app, every AI you own</text>
+<text x="272" y="44" font-size="16" text-anchor="middle">🌙</text>
+<rect x="14" y="76" width="272" height="36" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<text x="28" y="99" font-size="12.5" class="muted">🔍 Search bots  (Ctrl+K)</text>
+<text x="18" y="140" font-size="11" font-weight="700" class="muted">YOUR AI TEAM</text>
+<rect x="10" y="152" width="280" height="60" rx="14" fill="#efeaff" stroke="#c9bcff"/>
+<rect x="20" y="162" width="40" height="40" rx="12" fill="url(#av0)"/>
+<text x="40" y="189" font-size="18" text-anchor="middle">🧭</text>
+<text x="72" y="178" font-size="15" font-weight="600">Chief</text>
+<text x="72" y="197" font-size="12.5" class="muted">Claude Code · chief of staff</text>
+<text x="272" y="178" font-size="11" fill="#0a9d74" text-anchor="middle">●</text>
+<rect x="10" y="220" width="280" height="60" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<rect x="20" y="230" width="40" height="40" rx="12" fill="url(#av1)"/>
+<text x="40" y="257" font-size="18" text-anchor="middle">🔎</text>
+<text x="72" y="246" font-size="15" font-weight="600">Research</text>
+<text x="72" y="265" font-size="12.5" class="muted">Antigravity · facts &amp; sources</text>
+<rect x="14" y="292" width="272" height="38" rx="10" fill="#6d4aff" stroke="#6d4aff"/>
+<text x="150.0" y="315.5" font-size="13.5" fill="#fff" font-weight="600" text-anchor="middle">＋ Custom bot</text>
+<rect x="14" y="342" width="134" height="36" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="81.0" y="364.5" font-size="12" fill="#17171f" text-anchor="middle">🧩 Templates</text>
+<rect x="152" y="342" width="134" height="36" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="219.0" y="364.5" font-size="12" fill="#17171f" text-anchor="middle">👥 Group chat</text>
+<rect x="14" y="386" width="134" height="36" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="81.0" y="408.5" font-size="12" fill="#17171f" text-anchor="middle">🔍 Search history</text>
+<rect x="152" y="386" width="134" height="36" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="219.0" y="408.5" font-size="12" fill="#17171f" text-anchor="middle">🧠 Memory</text>
+<rect x="14" y="430" width="134" height="36" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="81.0" y="452.5" font-size="12" fill="#17171f" text-anchor="middle">⏰ Schedules</text>
+<rect x="152" y="430" width="134" height="36" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="219.0" y="452.5" font-size="12" fill="#17171f" text-anchor="middle">✅ Approvals</text>
+<rect x="14" y="726" width="272" height="38" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="150.0" y="749.5" font-size="12.5" fill="#17171f" text-anchor="middle">🔑 AI accounts &amp; CLI status</text>
+<text x="150" y="786" font-size="12" text-anchor="middle" class="muted">⌨️ Keyboard shortcuts</text>
+<rect x="324" y="18" width="40" height="40" rx="12" fill="url(#av0)"/>
+<text x="344" y="45" font-size="18" text-anchor="middle">🧭</text>
+<text x="376" y="36" font-size="16" font-weight="700">Chief</text>
+<text x="376" y="54" font-size="12.5" class="muted">Claude Code · ● ready</text>
+<text x="916" y="42" font-size="16" text-anchor="middle">⚙️</text>
+<line x1="300" y1="72" x2="940" y2="72" stroke="#e5e5ee"/>
+<rect x="470" y="96" width="446" height="64" rx="16" fill="#6d4aff" stroke="#6d4aff"/>
+<text x="490" y="122" font-size="14" fill="#fff">Research tomorrow's topic, check the facts,</text>
+<text x="490" y="143" font-size="14" fill="#fff">then plan my day around it.</text>
+<rect x="324" y="176" width="430" height="38" rx="12" fill="#eefaf6" stroke="#bfe8d8"/>
+<text x="340" y="200" font-size="13" fill="#0a7a5c" font-weight="600">🔎 Research delegated — facts &amp; sources · done ✓</text>
+<rect x="324" y="228" width="560" height="118" rx="16" fill="#fff" stroke="#e5e5ee"/>
+<text x="344" y="256" font-size="14.5">Done. Research verified the key facts with</text>
+<text x="344" y="278" font-size="14.5">sources; here's your plan: draft at 09:00,</text>
+<text x="344" y="300" font-size="14.5">record at 11:00, post at 19:00. Reminder set ⏰</text>
+<text x="344" y="328" font-size="12" fill="#6d6d7c">🧠 Memory used · short Indonesian replies</text>
+<rect x="324" y="362" width="560" height="38" rx="12" fill="#fff7e8" stroke="#f2ddae"/>
+<text x="340" y="386" font-size="13" fill="#9a6a00" font-weight="600">✅ Approval needed before posting — Approve / Reject</text>
+<rect x="324" y="622" width="140" height="34" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="394.0" y="643.5" font-size="12.5" fill="#17171f" text-anchor="middle">What can you do?</text>
+<rect x="474" y="622" width="160" height="34" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="554.0" y="643.5" font-size="12.5" fill="#17171f" text-anchor="middle">Give me today's plan</text>
+<rect x="644" y="622" width="170" height="34" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="729.0" y="643.5" font-size="12.5" fill="#17171f" text-anchor="middle">Summarize my project</text>
+<rect x="324" y="668" width="592" height="108" rx="16" fill="#fff" stroke="#e5e5ee"/>
+<text x="344" y="698" font-size="14" class="muted">Message your bot…</text>
+<rect x="340" y="720" width="170" height="34" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="425.0" y="741.5" font-size="12" fill="#17171f" text-anchor="middle">🤖 Chief · Claude Code ▾</text>
+<text x="540" y="743" font-size="16" text-anchor="middle">📎</text>
+<text x="578" y="743" font-size="16" text-anchor="middle">🎤</text>
+<text x="616" y="743" font-size="16" text-anchor="middle">🔊</text>
+<text x="800" y="743" font-size="12" text-anchor="middle" class="muted">Enter to send</text>
+<circle cx="884" cy="737" r="19" fill="#6d4aff"/>
+<text x="884" y="744" font-size="15" fill="#fff" text-anchor="middle">➤</text>
+<rect x="956" y="16" width="308" height="150" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<text x="970" y="40" font-size="13.5" font-weight="700">🔑 AI accounts</text>
+<text x="970" y="64" font-size="12" class="muted">Official CLIs sign in &amp; run locally.</text>
+<text x="970" y="92" font-size="13">Claude Code</text>
+<text x="1250" y="92" font-size="12" fill="#0a9d74" font-weight="600" text-anchor="end">Ready</text>
+<text x="970" y="118" font-size="13">Antigravity</text>
+<text x="1250" y="118" font-size="12" fill="#0a9d74" font-weight="600" text-anchor="end">Ready</text>
+<text x="970" y="144" font-size="13">Codex</text>
+<text x="1250" y="144" font-size="12" fill="#b07d00" font-weight="600" text-anchor="end">Not installed</text>
+<rect x="956" y="178" width="308" height="104" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<text x="970" y="202" font-size="13.5" font-weight="700">🔔 Notifications</text>
+<text x="970" y="226" font-size="12.5">⏰ Scheduled: Morning plan — done</text>
+<text x="970" y="250" font-size="12.5">✅ 1 approval waiting</text>
+<rect x="956" y="294" width="308" height="128" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<text x="970" y="318" font-size="13.5" font-weight="700">📊 Usage &amp; quota</text>
+<text x="970" y="340" font-size="12">claude-code · 42 runs · ~118k est. tokens</text>
+<rect x="970" y="352" width="280" height="10" rx="5" fill="#ececf2" stroke="#ececf2"/>
+<rect x="970" y="352" width="190" height="10" rx="5" fill="#6d4aff" stroke="#6d4aff"/>
+<text x="970" y="390" font-size="12">☑ Chief auto-picks a freer engine over quota</text>
+<text x="970" y="410" font-size="11.5" class="muted">Local estimate only — not provider quota.</text>
+<rect x="956" y="434" width="308" height="104" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<text x="970" y="458" font-size="13.5" font-weight="700">🔄 Sync</text>
+<text x="970" y="480" font-size="12.5">Mode: clerk · 2 bots</text>
+<text x="970" y="504" font-size="12.5">Devices: Phone · Laptop</text>
+<text x="970" y="526" font-size="11.5" class="muted">Same account + your server = same data.</text>
+<rect x="956" y="550" width="308" height="104" rx="12" fill="#fff" stroke="#e5e5ee"/>
+<text x="970" y="574" font-size="13.5" font-weight="700">📁 Workspace · 📎 Bot files</text>
+<text x="970" y="596" font-size="12" class="muted">data/workspaces/chief</text>
+<text x="970" y="620" font-size="12.5">brief.pdf · 240 KB</text>
+<text x="1250" y="620" font-size="12" fill="#6d4aff" font-weight="600" text-anchor="end">Download</text>
+<text x="970" y="644" font-size="12.5">notes.md · 4 KB</text>
+<text x="1250" y="644" font-size="12" fill="#6d4aff" font-weight="600" text-anchor="end">Download</text>
+<rect x="956" y="726" width="308" height="38" rx="10" fill="#fff" stroke="#e5e5ee"/>
+<text x="1110.0" y="749.5" font-size="12.5" fill="#17171f" text-anchor="middle">&gt;_ Terminal (advanced)</text>
+</g></svg>

@@ -70,6 +70,7 @@ F("#schedulesBtn").onclick = async () => {
        <option value="interval">Interval</option></select>
        <input id="schTime" type="time" value="09:00">
        <input id="schEvery" type="number" value="60" min="1" title="Every minutes">
+       <select id="schWeekday" title="Weekday">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map((d,i)=>`<option value="${i}" ${i===1?"selected":""}>${d}</option>`).join("")}</select>
        <button id="schAdd" class="primary-btn">Add</button></div>` +
     (list.length ? list.map((s) => row(s.name,
       `${s.kind} · next ${s.nextRunAt ? new Date(s.nextRunAt).toLocaleString() : "-"} · ${s.prompt}`,
@@ -82,7 +83,7 @@ F("#schedulesBtn").onclick = async () => {
       name: body.querySelector("#schName").value, prompt: body.querySelector("#schPrompt").value,
       botId: body.querySelector("#schBot").value, kind: body.querySelector("#schKind").value,
       time: body.querySelector("#schTime").value,
-      everyMinutes: Number(body.querySelector("#schEvery").value) }) });
+      everyMinutes: Number(body.querySelector("#schEvery").value), weekday: Number(body.querySelector("#schWeekday").value) }) });
     F("#schedulesBtn").click();
   };
   body.querySelectorAll("[data-run]").forEach((b) => b.onclick = async () => {
@@ -261,9 +262,16 @@ async function refreshPanels() {
       const files = await j(`/api/bots/${current.id}/files`);
       F("#botFiles").innerHTML = files.length
         ? files.map((f) => row(f.name, `${Math.round(f.size / 1024)} KB`,
-          `<a class="ghost-btn" href="/api/bots/${current.id}/files/${encodeURIComponent(f.name)}">Download</a>`)).join("")
+          `<button class="ghost-btn" data-dl="${escF(f.name)}">Download</button>`)).join("")
         : '<p class="muted">No files yet. Use 📎 in the composer.</p>';
     }
+    F("#botFiles").querySelectorAll("[data-dl]").forEach((b) => b.onclick = async () => {
+      const res = await api(`/api/bots/${current.id}/files/${encodeURIComponent(b.dataset.dl)}`);
+      if (!res.ok) { alert("Download failed."); return; }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a"); a.href = url; a.download = b.dataset.dl; a.click();
+      URL.revokeObjectURL(url);
+    });
   } catch { /* panels retry on next tick */ }
 }
 F("#notifRead").onclick = async () => {

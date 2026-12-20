@@ -19,9 +19,9 @@ user brings their own accounts, RAM, and storage.
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-<img src="docs/assets/allbot-ui.svg" width="920" alt="AllBot desktop UI: bot roster, chat, and AI accounts panel (light theme)">
+<img src="docs/assets/allbot-ui.svg" width="920" alt="AllBot desktop UI: Chief and Research bots, feature buttons, chat, and AI accounts / notifications / usage / sync panels (light theme)">
 
-<sub>Desktop UI mock — bot roster, chat, AI accounts panel (light theme; dark theme included). Logo: three AI orbs in one chat bubble. No third-party assets.</sub>
+<sub>Desktop UI mock — Chief + Research roster, feature buttons, chat, and accounts/notifications/usage/sync panels (light theme; dark theme included). Logo: three AI orbs in one chat bubble. No third-party assets.</sub>
 
 </div>
 
@@ -62,9 +62,32 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
 - 🛡️ **Safe by construction** — CLIs are spawned **without a shell** (the
   prompt is a single argv entry), with a per-bot working directory, a hard
   timeout, and an output size cap.
+- 🧠 **Shared memory** — save facts/preferences once; every bot (Chief,
+  Research, custom, group, scheduled) reads them in its prompt.
+- ⏰ **Scheduled tasks + notifications** — daily / weekly / interval prompts
+  per bot; results land in that bot's chat and the 🔔 notifications panel.
+- 📎 **File & image attachments** — upload to a bot's workspace and attach
+  to your message (text files are read inline; images/PDFs are opened by
+  the bot's CLI when it supports that), plus a per-bot file list/download.
+- 🎤 **Voice in, voice out** — browser dictation into the composer and
+  optional spoken replies (browser speech APIs; Chrome/Edge for input).
+- 👥 **Group chat** — several bots in one room, Chief moderating, each
+  answering in turn with its own angle.
+- ✅ **Action approvals** — messages that look like send/post/delete/pay/
+  deploy pause for your explicit approve/reject before anything runs.
+- 🔍 **History search** — search message text across all bots at once.
+- 🧩 **Bot templates** — one-click Konten, Server, Riset Mendalam, Coding,
+  Penulis, and Data bots (name + role + engine preset).
+- 📊 **Usage & quota estimate** — runs and estimated tokens per engine,
+  with optional Chief auto-pick of a freer engine over a quota you set.
+  (Local estimate only — AllBot can't read provider subscription quotas.)
+- 🔄 **Phone ↔ laptop sync** — same Clerk account + your own server =
+  same bots, history, memory, and schedules on every screen.
 - 🧪 **Try before you connect** — a built-in mock bot lets you explore the UI
   with no account, and `npm run check-engines` shows which CLIs are installed
   and signed in.
+
+Full tour with honest limits per feature: **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## How it works
 
@@ -206,6 +229,10 @@ expose it. Sign in to each engine CLI as the service user afterwards
 
 - **Web / PWA (recommended today):** open your server URL on your phone and
   choose "Add to Home screen". You get the full chat UI, streaming included.
+  Sign in with the same Clerk account as on your laptop and everything
+  syncs — bots, history, memory, schedules — because it all lives on your
+  one server (the 🔄 Sync panel shows devices seen). Provider CLI sign-ins
+  stay on the server machine, where the bots actually run.
 - **Android app — 🧪 experimental / beta:** a native APK (no WebView) is in
   [`android/`](android/). It can run official provider CLIs in a local
   terminal on the phone itself, use your own API keys, or talk to your own
@@ -223,8 +250,9 @@ expose it. Sign in to each engine CLI as the service user afterwards
   file; combine with OS users/containers if you want hard isolation.
 - **Guardrails.** Hard timeout and output cap on every run; default bind is
   localhost-only.
-- **Your data stays yours.** Chat history is plain JSON in `data/history/` on
-  your machine. No analytics, no telemetry, no third-party calls except
+- **Your data stays yours.** Chat history is plain JSON in `data/history/`,
+  and memory/schedules/groups/approvals/usage in `data/allbot-store.json`,
+  on your machine. No analytics, no telemetry, no third-party calls except
   Clerk (sign-in) and the providers you connected.
 - **Access control.** Clerk sign-in verified server-side + optional email
   allowlist; legacy shared token (`ALLBOT_TOKEN`) still supported.
@@ -258,10 +286,15 @@ belong to their owners.
 - [x] MVP: bot roster, streaming chat, engine registry, history, PWA UI
 - [x] Clerk sign-in (Google/GitHub/email) + email allowlist
 - [x] Chief-bot delegation: Chief assigns subtasks to Research/custom bots
-- [ ] Group chat: several bots in one thread
-- [ ] Scheduled jobs per bot (cron prompts, e.g. a daily content draft)
-- [ ] File/image attachments and voice notes in chat
-- [ ] Per-bot memory files injected into prompts
+- [x] Shared memory injected into every bot's prompt
+- [x] Group chat: several bots in one room, Chief moderating
+- [x] Scheduled tasks per bot (daily/weekly/interval) + notifications
+- [x] File/image attachments + per-bot file download
+- [x] Voice input + spoken replies (browser speech APIs)
+- [x] Action approvals for sensitive requests (send/post/delete/pay…)
+- [x] History search across bots, bot templates
+- [x] Phone ↔ laptop sync via Clerk + your own server
+- [x] Usage/quota estimate + Chief auto-pick of a freer engine
 - [ ] Engine session resume instead of history replay
 - [ ] Multi-user with per-user bot rosters
 - [ ] One-command VPS installer with tunnel + HTTPS
@@ -273,6 +306,7 @@ Full list: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Doc | What's inside |
 |---|---|
+| [docs/FEATURES.md](docs/FEATURES.md) | Every feature, how it works, honest limits |
 | [docs/ENGINES.md](docs/ENGINES.md) | Every AI you can sign in to, how, and vendor links |
 | [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) | Clerk sign-in setup (Bahasa Indonesia) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the server, runner, and auth fit together |

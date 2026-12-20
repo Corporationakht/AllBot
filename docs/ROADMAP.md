@@ -18,18 +18,48 @@ requests are welcome — see [CONTRIBUTING.md](../CONTRIBUTING.md).
       [AUTH-CLERK.md](AUTH-CLERK.md)
 - [x] VPS deploy helpers (systemd unit + install script in `deploy/`)
 - [x] CI running `npm test` on push and pull requests
+- [x] Default team of exactly **Chief + Research**, chat opens on Chief,
+      **＋ Custom bot** for your own bots
+- [x] Chief delegation: Chief assigns sub-tasks to Research/custom bots
+      (max 3, in parallel) and combines the results
+- [x] Shared memory: facts/preferences injected into every bot's prompt
+- [x] Scheduled tasks per bot (daily/weekly/interval) + in-app
+      notifications; results land in the bot's chat
+- [x] File/image attachments (text read inline; images/PDFs via the bot
+      CLI's own tools) + per-bot file list/download
+- [x] Voice input + spoken replies via browser speech APIs
+- [x] Group chat: several bots in one room, Chief moderating, answering
+      in turn
+- [x] Action approvals: send/post/delete/pay/deploy-style requests pause
+      for explicit approve/reject
+- [x] History search across all bots
+- [x] Phone ↔ laptop sync: same Clerk account + your own server = same
+      bots/history/memory/schedules on every screen
+- [x] Bot templates (Konten, Server, Riset Mendalam, Coding, Penulis,
+      Data) — one-click create
+- [x] Usage/quota estimate per engine + Chief auto-pick of a freer engine
+      over a user-set quota
 
-## Now — server/web
+How each feature works and where it stops: [FEATURES.md](FEATURES.md).
 
-- [ ] Chief bot delegation: Ketua assigns subtasks to specialist bots
-- [ ] Group chat: several bots in one thread
+## Now — server/web polish
+
+- [ ] Fix file download under Clerk/token auth (download link must carry
+      auth instead of being a plain browser link)
+- [x] Weekday picker for weekly schedules
+      UI currently defaults to Monday)
+- [ ] Quota inputs in the 📊 panel (today quotas are set via
+      `PATCH /api/usage/settings`; the panel only has the auto-pick toggle)
+- [ ] Push notifications when the page is closed (today: in-app panel +
+      browser notification only while the page is open)
+- [ ] Auto-extracted memory suggestions (today memory is manual), with
+      per-bot scoping so long memories don't bloat every prompt
+- [ ] Group chat: bots see each other's replies, attachments/approvals in
+      groups, delete-group
 - [ ] Engine session resume (`--continue`-style flags) instead of history
       replay
-- [ ] Per-bot memory files (about-me, project notes) injected into prompts
-- [ ] File/image attachments in chat
-- [ ] Scheduled jobs per bot (cron prompts, e.g. daily content draft)
-- [ ] Voice notes in/out
-- [ ] Multi-user with per-user bot rosters
+- [ ] Multi-user with per-user bot rosters (today all allowlisted users
+      share one team/memory)
 - [ ] One-command VPS installer with tunnel + HTTPS
 
 ## Later — Android APK (experimental)

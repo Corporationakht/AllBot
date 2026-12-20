@@ -19,9 +19,9 @@ akun, RAM, dan penyimpanannya sendiri.
 
 [English](README.md) · **Bahasa Indonesia**
 
-<img src="docs/assets/allbot-ui.svg" width="920" alt="UI desktop AllBot: daftar bot, chat, dan panel akun AI (tema terang)">
+<img src="docs/assets/allbot-ui.svg" width="920" alt="UI desktop AllBot: bot Chief dan Research, tombol fitur, chat, dan panel akun AI / notifikasi / usage / sync (tema terang)">
 
-<sub>Mock UI aplikasi web (tema terang; tema gelap juga tersedia). Tanpa aset pihak ketiga.</sub>
+<sub>Mock UI aplikasi web — daftar Chief + Research, tombol fitur, chat, dan panel akun/notifikasi/usage/sync (tema terang; tema gelap juga tersedia). Tanpa aset pihak ketiga.</sub>
 
 </div>
 
@@ -39,8 +39,11 @@ punya nama, peran, dan folder kerjanya sendiri:
 | 🧭 **Chief** | Claude Code | Chat awal; merencanakan, mendelegasikan, menggabungkan hasil |
 | 🔎 **Research** | Antigravity | Fakta, sumber, cek klaim |
 
-Ubah [`config/allbot.config.json`](#konfigurasi) untuk membuat timmu sendiri:
-nama, emoji, engine, instruksi peran, dan folder kerja pribadi per bot.
+AllBot mulai hanya dengan **Chief** dan **Research**, dan chat langsung
+terbuka ke Chief. Pakai **＋ Custom bot** di bawah daftar bot untuk menambah
+botmu sendiri (nama, tugas, engine, model, folder kerja). Chief
+mendelegasikan subtugas yang cocok ke Research/custom bot lalu
+menggabungkan hasilnya.
 
 ## Fitur
 
@@ -63,9 +66,34 @@ nama, emoji, engine, instruksi peran, dan folder kerja pribadi per bot.
 - 🛡️ **Aman sejak desain** — CLI dijalankan **tanpa shell** (prompt adalah satu
   argumen argv), dengan folder kerja per bot, timeout keras, dan batas ukuran
   output.
+- 🧠 **Memori bersama** — simpan fakta/preferensi sekali; semua bot (Chief,
+  Research, custom, grup, terjadwal) membacanya di prompt mereka.
+- ⏰ **Tugas terjadwal + notifikasi** — prompt harian / mingguan / interval
+  per bot; hasilnya masuk ke chat bot itu dan panel 🔔 notifikasi.
+- 📎 **Lampiran file & gambar** — unggah ke folder kerja bot dan lampirkan
+  ke pesanmu (file teks dibaca langsung; gambar/PDF dibuka CLI bot bila
+  engine-nya mendukung), plus daftar file per bot untuk diunduh.
+- 🎤 **Suara masuk, suara keluar** — dikte browser ke kotak pesan dan
+  jawaban yang dibacakan (API speech browser; input perlu Chrome/Edge).
+- 👥 **Group chat** — beberapa bot dalam satu ruang, Chief jadi moderator,
+  tiap bot menjawab bergiliran dengan sudut pandangnya.
+- ✅ **Persetujuan aksi** — pesan yang terkesan kirim/posting/hapus/bayar/
+  deploy berhenti dulu menunggu setuju/tolak darimu sebelum apa pun jalan.
+- 🔍 **Pencarian riwayat** — cari teks pesan di semua bot sekaligus.
+- 🧩 **Template bot** — sekali klik jadi bot Konten, Server, Riset
+  Mendalam, Coding, Penulis, dan Data (nama + peran + preset engine).
+- 📊 **Estimasi usage & kuota** — jumlah run dan estimasi token per
+  engine, dengan opsi Chief otomatis memilih engine yang lebih longgar
+  bila melewati kuota yang kamu tetapkan. (Hanya estimasi lokal — AllBot
+  tidak bisa membaca kuota langganan provider.)
+- 🔄 **Sync HP ↔ laptop** — akun Clerk yang sama + server milikmu sendiri
+  = bot, riwayat, memori, dan jadwal yang sama di semua layar.
 - 🧪 **Coba sebelum menghubungkan** — bot mock bawaan untuk menjelajahi UI
   tanpa akun, dan `npm run check-engines` untuk melihat CLI mana yang sudah
   terpasang dan login.
+
+Tur lengkap beserta batas jujur tiap fitur: **[docs/FEATURES.md](docs/FEATURES.md)**
+(bahasa Inggris).
 
 ## Cara kerja
 
@@ -208,6 +236,10 @@ Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
 
 - **Web / PWA (disarankan saat ini):** buka URL servermu di HP dan pilih
   "Tambah ke layar utama". Kamu dapat UI chat penuh, termasuk streaming.
+  Login dengan akun Clerk yang sama seperti di laptop dan semuanya
+  tersinkron — bot, riwayat, memori, jadwal — karena semuanya tinggal di
+  satu server milikmu (panel 🔄 Sync menampilkan perangkat yang terlihat).
+  Login CLI provider tetap di mesin server, tempat bot benar-benar jalan.
 - **Aplikasi Android — 🧪 eksperimental / beta:** APK native (bukan WebView)
   ada di [`android/`](android/). Ia bisa menjalankan CLI resmi provider di
   terminal lokal di HP itu sendiri, memakai API key milikmu, atau terhubung ke
@@ -226,8 +258,9 @@ Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
   gabungkan dengan user OS/container bila ingin isolasi keras.
 - **Pagar pengaman.** Timeout keras dan batas output di setiap run; bind
   bawaan hanya localhost.
-- **Datamu tetap milikmu.** Riwayat chat berupa JSON biasa di `data/history/`
-  di mesinmu. Tanpa analitik, tanpa telemetri, tanpa panggilan pihak ketiga
+- **Datamu tetap milikmu.** Riwayat chat berupa JSON biasa di `data/history/`,
+  dan memori/jadwal/grup/persetujuan/usage di `data/allbot-store.json`, di
+  mesinmu. Tanpa analitik, tanpa telemetri, tanpa panggilan pihak ketiga
   selain Clerk (login) dan provider yang kamu hubungkan.
 - **Kontrol akses.** Login Clerk terverifikasi di server + allowlist email
   opsional; token bersama lama (`ALLBOT_TOKEN`) tetap didukung.
@@ -262,10 +295,15 @@ nama produk adalah milik pemiliknya masing-masing.
 - [x] MVP: daftar bot, chat streaming, registry engine, riwayat, UI PWA
 - [x] Login Clerk (Google/GitHub/email) + allowlist email
 - [x] Delegasi Chief: Chief membagi subtugas ke Research/custom bot
-- [ ] Group chat: beberapa bot dalam satu thread
-- [ ] Job terjadwal per bot (prompt cron, mis. draf konten harian)
-- [ ] Lampiran file/gambar dan voice note di chat
-- [ ] File memori per bot yang disuntikkan ke prompt
+- [x] Memori bersama yang disuntikkan ke prompt semua bot
+- [x] Group chat: beberapa bot dalam satu ruang, Chief jadi moderator
+- [x] Tugas terjadwal per bot (harian/mingguan/interval) + notifikasi
+- [x] Lampiran file/gambar + unduh file per bot
+- [x] Input suara + jawaban dibacakan (API speech browser)
+- [x] Persetujuan aksi untuk permintaan sensitif (kirim/posting/hapus/bayar…)
+- [x] Pencarian riwayat antar-bot, template bot
+- [x] Sync HP ↔ laptop via Clerk + server milikmu sendiri
+- [x] Estimasi usage/kuota + Chief otomatis memilih engine yang lebih longgar
 - [ ] Resume sesi engine, bukan memutar ulang riwayat
 - [ ] Multi-user dengan daftar bot per pengguna
 - [ ] Installer VPS satu perintah dengan tunnel + HTTPS
@@ -277,6 +315,7 @@ Daftar lengkap: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | Dokumen | Isinya |
 |---|---|
+| [docs/FEATURES.md](docs/FEATURES.md) | Semua fitur, cara kerjanya, batas jujurnya (Inggris) |
 | [docs/ENGINES.md](docs/ENGINES.md) | Semua AI yang bisa kamu login-i, caranya, dan tautan vendor |
 | [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) | Setup login Clerk |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Bagaimana server, runner, dan auth saling terhubung |

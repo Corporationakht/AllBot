@@ -2,7 +2,7 @@
 
 **One chat app for a team of AI bots — each powered by the AI subscription you already pay for.**
 
-AllBot runs on your own VPS. Every bot is a real agent driven through the
+AllBot runs on your phone, and optionally on your own VPS. Every bot is a real agent driven through the
 official CLI of its provider, signed in with *your* account: Claude Code,
 Codex, Muse, Antigravity (Gemini), Copilot, Grok Build, Cursor, OpenCode,
 Kimi, Amp, Kiro, Cline and more. Open one app on your phone, pick a bot, chat.
@@ -50,8 +50,15 @@ works, and which ones need an API key instead.
 
 - **Web/PWA:** open the server URL on your phone, "Add to Home screen".
   Responsive chat UI: bot list, avatars, bubbles, light/dark theme.
-- **Android APK:** native shell in [`android/`](android/) showing the same
-  UI; build with `android/build-apk.sh` (JDK 17 + Android SDK).
+- **Android APK:** proper native app in [`android/`](android/) (no WebView).
+  Bots, history and settings live in SQLite on the phone; API keys are
+  encrypted with Android KeyStore. Bots run either **directly from the
+  phone** with your own API key (OpenAI-compatible, Anthropic, Gemini API,
+  streaming) or through **your own** AllBot server for subscription CLIs,
+  which cannot run on Android. Every user uses their own phone, keys and
+  server — nobody shares the project owner's VPS. Clerk sign-in opens the
+  system browser. Build with `android/build-apk-manual.sh` (JDK 17 +
+  Android SDK 34).
 
 ## Sign-in (Clerk)
 

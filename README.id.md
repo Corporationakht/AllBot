@@ -35,8 +35,14 @@ pernah melihat/menyimpan kredensialmu. Daftar lengkap + cara login:
 ## Aplikasi HP
 
 - Web/PWA: buka URL server di HP, "Tambah ke layar utama".
-- APK Android: folder [`android/`](android/), build dengan
-  `android/build-apk.sh` (JDK 17 + Android SDK).
+- APK Android native (bukan WebView): bot, riwayat, dan pengaturan
+  tersimpan di SQLite HP; API key terenkripsi Android KeyStore. Bot jalan
+  langsung dari HP pakai API key milikmu sendiri (OpenAI-compatible,
+  Anthropic, Gemini API, streaming), atau lewat server AllBot milikmu
+  sendiri untuk CLI langganan yang tidak bisa jalan di Android. Tiap
+  pengguna pakai HP, key, dan servernya sendiri — VPS pemilik proyek
+  tidak dipakai orang lain. Login Clerk lewat browser sistem. Build:
+  `android/build-apk-manual.sh` (JDK 17 + Android SDK 34).
 
 ## Login pengguna (Clerk)
 

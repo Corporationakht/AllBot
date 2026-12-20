@@ -1,5 +1,31 @@
 # Architecture
 
+## Android app (native, phone-first)
+
+The APK is a proper native Android app (Java Views, no WebView). Each user
+runs it on their own phone with their own accounts — the project owner's VPS
+is never shared with other users, so other people's usage costs their own
+phone RAM/storage and their own API/server, not the owner's.
+
+```
+Phone (native APK)
+  ├─ SQLite on-device: bots, chat history, settings
+  ├─ API keys encrypted with Android KeyStore (AES-GCM), never leave phone
+  ├─ Clerk sign-in via system browser (not embedded WebView), deep link back
+  ├─ Path 1, direct from phone: OpenAI-compatible / Anthropic / Gemini API
+  │    with the user's own API key, streaming SSE
+  └─ Path 2, optional: user's OWN AllBot server (below) for subscription
+       CLIs — Claude Code, Codex, Muse, Gemini CLI cannot run on Android,
+       so subscription bots need a server the user controls
+```
+
+Honest limits: a subscription (Claude Pro, ChatGPT Plus, Gemini Advanced)
+is not an API key and cannot be used directly from the phone; only the
+official CLI on a computer/server can use it. Direct-from-phone bots need
+an API key from the provider. The app says this in the bot editor.
+
+## Server (optional, per user)
+
 ```
 Phone (APK / PWA) ──HTTPS──> AllBot server (VPS, Node stdlib)
                                ├─ public/     chat UI (bot list, bubbles, themes)

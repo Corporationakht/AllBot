@@ -1,6 +1,6 @@
 {
   "name": "allbot-desktop",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "AllBot desktop shell (Electron) — wraps the local AllBot server for Windows, macOS and Linux.",
   "license": "MIT",
   "author": "AllBot contributors",

@@ -21,7 +21,7 @@ mkdir -p "$OUT" "$WORK/classes" "$WORK/dex"
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$WORK/gen" --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 6 --version-name 0.6.0 "$WORK/res.zip"
+  --version-code 10000 --version-name 1.0.0 "$WORK/res.zip"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$JAR" -d "$WORK/classes" \
   $(find app/src/main/java "$WORK/gen" -name '*.java')
 "$BT/d8" --lib "$JAR" --min-api 26 --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')

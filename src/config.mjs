@@ -92,6 +92,8 @@ export function botFromInput(input, existing = {}) {
     ? (input.fallbacks ?? existing.fallbacks).filter((e) => getEngine(e)) : [];
   bot.skills = Array.isArray(input.skills ?? existing.skills)
     ? (input.skills ?? existing.skills).map(String) : [];
+  bot.mcpServers = Array.isArray(input.mcpServers ?? existing.mcpServers)
+    ? (input.mcpServers ?? existing.mcpServers).map(String) : [];
   const visibility = String(input.visibility ?? existing.visibility ?? "shared").trim();
   if (!["shared", "private"].includes(visibility)) {
     throw new Error(`Bot visibility must be "shared" or "private", got: ${visibility}`);

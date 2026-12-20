@@ -21,6 +21,8 @@ import { createApiTokenRecord, publicTokenRecord, verifyApiToken, hasScope,
   createWebhookRecord, publicWebhookRecord, deliverWebhooks } from "./public-api.mjs";
 import { aggregateUsage, analyticsCsv } from "./analytics.mjs";
 import { validateE2eeBlob, E2EE_MAX_BYTES } from "./e2ee.mjs";
+import { MCP_CATALOG, normalizeMcpServer, parseMcpImport, publicMcpServer,
+  testMcpServer, syncMcpConfigs, mcpEngineStatus } from "./mcp.mjs";
 import { gzipSync } from "node:zlib";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
@@ -651,6 +653,116 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         saveConfig(config, options);
         return send(200, publicBot(bot));
       }
+
+      // ---- MCP management ----
+      const mcpState = () => ({ servers: store.data.mcp.servers.map(publicMcpServer),
+        catalog: MCP_CATALOG.map(({ server, ...rest }) => ({ ...rest, server: publicMcpServer(normalizeMcpServer({ name: rest.id, ...server })) })),
+        engines: mcpEngineStatus(), lastSync: store.data.mcp.lastSync,
+        bots: visibleBots().map((b) => ({ id: b.id, name: b.name, engine: b.engine, mcpServers: b.mcpServers || [] })) });
+      const mcpSync = () => {
+        const unapproved = store.data.mcp.servers.filter((s) => s.enabled &&
+          s.transport === "stdio" && !s.approvedRun &&
+          config.bots.some((b) => (b.mcpServers || []).includes(s.id)));
+        if (unapproved.length) throw new Error(
+          `Local MCP server needs run approval before sync: ${unapproved.map((s) => s.name).join(", ")}`);
+        const r = syncMcpConfigs(store.data.mcp.servers, config.bots, options.mcpHomeDir ? { homeDir: options.mcpHomeDir, managed: store.data.mcp.managed } : { managed: store.data.mcp.managed });
+        store.data.mcp.managed = r.managed; store.data.mcp.lastSync = r; store.save();
+        audit("mcp-sync", r.results.map((x) => `${x.engine}:${(x.servers || []).join(",") || "-"}`).join(" "));
+        return r;
+      };
+      if (url.pathname === "/api/mcp" && req.method === "GET") return send(200, mcpState());
+      if (url.pathname.startsWith("/api/mcp") && req.method !== "GET" && !isManager(role))
+        return send(403, { error: "Only owner/admin can manage MCP servers", role });
+      if (url.pathname === "/api/mcp" && req.method === "POST") {
+        try {
+          const b = await readJson();
+          const server = normalizeMcpServer({ ...b, enabled: false, approvedRun: false });
+          if (store.data.mcp.servers.some((s) => s.id === server.id))
+            return send(409, { error: `MCP server "${server.name}" already exists` });
+          store.data.mcp.servers.push(server); store.save();
+          audit("mcp-add", server.id);
+          return send(201, { server: publicMcpServer(server), ...mcpState() });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/mcp/import" && req.method === "POST") {
+        try {
+          const b = await readJson();
+          const imported = parseMcpImport(b.json ?? b.config ?? b);
+          const added = [], skipped = [];
+          for (const s of imported) {
+            if (store.data.mcp.servers.some((x) => x.id === s.id)) skipped.push(s.id);
+            else { store.data.mcp.servers.push(s); added.push(s.id); }
+          }
+          store.save(); audit("mcp-import", added.join(","));
+          return send(201, { added, skipped, ...mcpState() });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const mcpCatalog = url.pathname.match(/^\/api\/mcp\/catalog\/([a-z0-9-]+)$/);
+      if (mcpCatalog && req.method === "POST") {
+        const entry = MCP_CATALOG.find((c) => c.id === mcpCatalog[1]);
+        if (!entry) return send(404, { error: "catalog entry not found" });
+        if (store.data.mcp.servers.some((s) => s.id === entry.id))
+          return send(409, { error: `MCP server "${entry.name}" already added` });
+        const server = normalizeMcpServer({ name: entry.id, ...entry.server, enabled: false, approvedRun: false });
+        store.data.mcp.servers.push(server); store.save();
+        audit("mcp-catalog-add", server.id);
+        return send(201, { server: publicMcpServer(server), ...mcpState() });
+      }
+      if (url.pathname === "/api/mcp/sync" && req.method === "POST") {
+        try { return send(200, { sync: mcpSync(), ...mcpState() }); }
+        catch (e) { return send(403, { error: e.message, approvalRequired: true }); }
+      }
+      const mcpItem = url.pathname.match(/^\/api\/mcp\/([a-z0-9-]+)(\/test)?$/);
+      if (mcpItem) {
+        const i = store.data.mcp.servers.findIndex((s) => s.id === mcpItem[1]);
+        if (i < 0) return send(404, { error: "MCP server not found" });
+        const server = store.data.mcp.servers[i];
+        if (mcpItem[2] && req.method === "POST") {
+          const b = await readJson();
+          if (server.transport === "stdio" && !server.approvedRun && !b.approved)
+            return send(403, { error: `Running local MCP command "${server.command}" needs approval`,
+              approvalRequired: true, command: server.command, args: server.args });
+          if (b.approved) server.approvedRun = true;
+          server.lastTest = await testMcpServer(server, options);
+          store.save(); audit("mcp-test", `${server.id} ok=${server.lastTest.ok}`);
+          return send(200, { server: publicMcpServer(server), test: server.lastTest });
+        }
+        if (req.method === "PATCH") {
+          try {
+            const b = await readJson();
+            if (b.enabled && server.transport === "stdio" && !server.approvedRun && !b.approved)
+              return send(403, { error: `Enabling local MCP command "${server.command}" needs approval`,
+                approvalRequired: true, command: server.command, args: server.args });
+            const updated = normalizeMcpServer(
+              { ...b, approvedRun: b.approved ? true : server.approvedRun }, server);
+            store.data.mcp.servers[i] = updated; store.save();
+            audit("mcp-update", `${updated.id} enabled=${updated.enabled}`);
+            let sync = null; try { sync = mcpSync(); } catch (e) { sync = { error: e.message }; }
+            return send(200, { server: publicMcpServer(updated), sync, ...mcpState() });
+          } catch (e) { return send(400, { error: e.message }); }
+        }
+        if (req.method === "DELETE") {
+          store.data.mcp.servers.splice(i, 1);
+          for (const bot of config.bots) bot.mcpServers = (bot.mcpServers || []).filter((x) => x !== mcpItem[1]);
+          saveConfig(config, options); store.save();
+          audit("mcp-remove", mcpItem[1]);
+          let sync = null; try { sync = mcpSync(); } catch (e) { sync = { error: e.message }; }
+          return send(200, { ok: true, sync, ...mcpState() });
+        }
+      }
+      const mcpBot = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/mcp$/);
+      if (mcpBot && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can assign MCP servers", role });
+        const bot = config.bots.find((b) => b.id === mcpBot[1]);
+        if (!bot || !canSeeBot(role, bot)) return send(404, { error: "bot not found" });
+        const b = await readJson();
+        bot.mcpServers = (b.mcpServers || []).filter((x) =>
+          store.data.mcp.servers.some((s) => s.id === x));
+        saveConfig(config, options);
+        audit("mcp-assign", `${bot.id}: ${bot.mcpServers.join(",")}`);
+        let sync = null; try { sync = mcpSync(); } catch (e) { sync = { error: e.message }; }
+        return send(200, { bot: publicBot(bot), sync, ...mcpState() });
+      }
       if (url.pathname === "/api/backup/export" && req.method === "GET") {
         if (!isManager(role)) return send(403, { error: "Only owner/admin can export backups", role });
         const histories = {};
@@ -696,7 +808,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
       if (url.pathname === "/api/fallbacks") return send(200, store.data.fallbackLog);
       if (url.pathname === "/api/update-check") return send(200,
-        await checkUpdate(options.version || "0.2.0", options.fetchImpl || fetch));
+        await checkUpdate(options.version || "1.0.0", options.fetchImpl || fetch));
 
       // ---- screen share audit (feature 5) ----
       // The browser captures frames (getDisplayMedia, user consent) and

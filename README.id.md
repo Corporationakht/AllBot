@@ -1,5 +1,6 @@
 <div align="center">
 
+**Unduh v1.0.0:** [GitHub Release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0) — APK Android, Windows, macOS, Linux, tarball sumber, checksum SHA-256.
 <img src="public/icons/icon-192.png" width="96" height="96" alt="Logo AllBot">
 
 # AllBot
@@ -75,7 +76,8 @@ menggabungkan hasilnya.
   engine-nya mendukung), plus daftar file per bot untuk diunduh.
 - 🎤 **Suara masuk, suara keluar** — dikte browser ke kotak pesan dan
   jawaban yang dibacakan (API speech browser; input perlu Chrome/Edge).
-- 🎙️ **Suara live** — ngobrol hands-free, balasan diucapkan sambil streaming,
+- 🎙️ **Suara live**
+- 🧩 **Pengelolaan MCP** — tambah server MCP sekali (katalog, manual stdio/HTTP/SSE, atau impor JSON `mcpServers`), tes tools/resources/prompts, pilih per bot, AllBot menyinkronkan config resmi Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode, Qwen, Kimi, Cline, dll — config lamamu dipertahankan + dibackup, perintah lokal hanya setelah persetujuan. Lihat [docs/MCP.md](docs/MCP.md). — ngobrol hands-free, balasan diucapkan sambil streaming,
   bisa jeda dan barge-in (langsung bicara untuk menyela).
 - 🖥️ **Berbagi layar** — kirim frame layar ke bot dengan izinmu; Chief bisa
   minta tangkapan, kamu yang menyetujui, semua tercatat di audit log.
@@ -260,7 +262,7 @@ Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
   satu server milikmu (panel 🔄 Sync menampilkan perangkat yang terlihat).
   Login CLI provider tetap di mesin server, tempat bot benar-benar jalan.
 - **Aplikasi Android — 🧪 eksperimental / beta:** APK native (bukan WebView)
-  ada di [`android/`](android/). Sejak 0.6.0 APK-nya siap pakai: terminal
+  ada di [`android/`](android/). Sejak 1.0.0 APK-nya siap pakai: terminal
   lokal (Alpine + Node + CLI yang lisensinya mengizinkan bundel — Codex,
   Gemini CLI, Copilot) sudah di dalam APK, jadi install langsung login
   resmi Google/email tanpa unduh setup; Claude Code/Antigravity/Grok/Muse

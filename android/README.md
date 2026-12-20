@@ -1,4 +1,4 @@
-# AllBot Android (APK siap pakai, 0.6.0)
+# AllBot Android (APK siap pakai, 1.0.0)
 
 Native APK (no WebView), arm64-v8a, Android 8+. Default bots are only
 **Chief** + **Research** with a **＋ Custom bot** button; owner logo and

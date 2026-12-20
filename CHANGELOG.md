@@ -3,7 +3,7 @@
 All notable changes to AllBot are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
-(0.x = beta: minor bumps may break things).
+(1.0.0 is the first public release).
 
 Release notes for a new version can be drafted from git history with
 `node scripts/release.mjs --update-changelog` (see
@@ -11,9 +11,25 @@ Release notes for a new version can be drafted from git history with
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+First public release: Android APK, Windows/macOS/Linux desktop
+installers, and source tarball on
+[GitHub Releases](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0).
+Windows/macOS installers are unsigned and the APK is debug-signed for
+sideloading; see the release notes for honest limits.
+
 ### Added
 
-- Android APK 0.6.0 is now **siap pakai**: the local terminal ships inside
+- MCP management (🧩 MCP): catalog/manual/import `mcpServers` JSON,
+  connection test listing tools/resources/prompts, per-bot selection,
+  and sync into each supported engine's official MCP config
+  (Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode,
+  Qwen, Kimi, Cline, Kiro, Amp, Crush) preserving user config with
+  backups. Local stdio servers need approval before running; imported
+  servers start disabled. See [docs/MCP.md](docs/MCP.md).
+
+- Android APK 1.0.0 is now **siap pakai**: the local terminal ships inside
   the APK (`android/make-rootfs.sh` builds the bundled rootfs asset:
   Alpine aarch64 + Node.js + Muse and Gemini CLI under Apache-2.0 +
   GitHub Copilot CLI unmodified under its bundled-redistribution grant).
@@ -51,9 +67,8 @@ Release notes for a new version can be drafted from git history with
 
 ## [0.1.0]
 
-First public beta baseline. (No tagged release yet — the version in
-`package.json` is `0.1.0`; this section summarises what that baseline
-contains.)
+Pre-release baseline summarised for history; first tagged public
+release is 1.0.0 above.
 
 ### Added
 

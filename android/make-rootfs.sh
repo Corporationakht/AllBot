@@ -35,7 +35,7 @@ ALPINE_SHA256="${ALPINE_SHA256:-4b14c18f7e90a063b61462ea1462a5732c154bf6adad5949
 CODEX_VER="${CODEX_VER:-0.179.0}"        # @openai/codex, Apache-2.0
 GEMINI_VER="${GEMINI_VER:-0.74.1}"       # @google/gemini-cli, Apache-2.0
 COPILOT_VER="${COPILOT_VER:-1.0.129}"    # @github/copilot, see license note above
-ROOTFS_VERSION="${ROOTFS_VERSION:-0.6.0-rootfs1}"
+ROOTFS_VERSION="${ROOTFS_VERSION:-1.0.0-rootfs1}"
 APK_PACKAGES="nodejs npm git bash curl ca-certificates openssh-client ripgrep bubblewrap libssl3 libcrypto3 libgcc"
 
 WORK="${ALLBOT_ROOTFS_WORK:-$PWD/build/rootfs-work}"

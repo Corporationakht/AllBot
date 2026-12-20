@@ -1,17 +1,21 @@
 # Download & install AllBot
 
-**Honest status first:** AllBot is beta and local-first. There is no
-AllBot cloud and — yet — no official signed installer downloads. Every
-option below runs the server **on your own device** with **your own**
-provider accounts. Pick the row that fits:
+**AllBot v1.0.0 is released:**
+https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0 —
+Android APK, Windows (NSIS + portable), macOS (dmg + zip), Linux
+(AppImage + deb), source tarball, and `SHA256SUMS.txt`. Honest status:
+AllBot is local-first, there is no AllBot cloud, Windows/macOS
+installers are **unsigned** (SmartScreen/Gatekeeper warnings expected),
+and the APK is **debug-signed** for sideloading. Every option runs on
+**your own device** with **your own** provider accounts.
 
 | Option | Best for | You need |
 |---|---|---|
 | [Source tarball](#1-source-tarball) | Laptop / home server / your VPS | Node.js ≥ 20 |
 | [Git clone](#2-git-clone) | Following development, contributing | Node.js ≥ 20, git |
 | [Install as an app (PWA)](#3-install-as-an-app-pwa) | Phone home screen, laptop dock | A running AllBot server + browser |
-| [Desktop app (Electron)](#4-desktop-app-electron-build-it-yourself) | Windows/Mac/Linux window, no terminal | Build toolchain (see [DESKTOP.md](DESKTOP.md)) |
-| Android | Phone | See `android/` in the repo — separate from desktop |
+| [Desktop app](#4-desktop-app-electron) | Windows/Mac/Linux window, no terminal | Installer from the v1.0.0 release (unsigned) |
+| Android APK | Phone (arm64, Android 8+) | `AllBot-1.0.0-android-arm64.apk` from the v1.0.0 release (debug-signed sideload) |
 
 Whichever you pick, the bots themselves run through each provider's
 **official CLI** (Claude Code, Codex, Antigravity, …), so install and
@@ -26,14 +30,14 @@ Releases are packaged as `allbot-<version>.tar.gz` with a matching
 
 ```sh
 # 1. Verify the download matches the published checksum
-sha256sum -c allbot-0.1.0.tar.gz.sha256        # Linux
-shasum -a 256 -c allbot-0.1.0.tar.gz.sha256    # macOS
-# Windows PowerShell:  Get-FileHash allbot-0.1.0.tar.gz -Algorithm SHA256
+sha256sum -c allbot-1.0.0.tar.gz.sha256        # Linux
+shasum -a 256 -c allbot-1.0.0.tar.gz.sha256    # macOS
+# Windows PowerShell:  Get-FileHash allbot-1.0.0.tar.gz -Algorithm SHA256
 #                      (compare with the hash inside the .sha256 file)
 
 # 2. Unpack and run — no npm install, AllBot has zero dependencies
-tar -xzf allbot-0.1.0.tar.gz
-cd allbot-0.1.0
+tar -xzf allbot-1.0.0.tar.gz
+cd allbot-1.0.0
 npm start            # http://127.0.0.1:8787
 ```
 
@@ -101,18 +105,28 @@ Honest limits:
   the AllBot icon and standalone window on most platforms, but Chrome
   won't show the full install prompt.
 
-## 4. Desktop app (Electron, build it yourself)
+## 4. Desktop app (Electron)
 
-`desktop/` contains an Electron shell for Windows, macOS and Linux
-that starts the local server for you and opens it in a window — end
-users don't need Node.js, but **builders** do, plus a ~100 MB+
-Electron download. There are no prebuilt/signed installers yet, and
-macOS builds must be made on a Mac. Full instructions, data
+Download the Windows, macOS, or Linux installer from the
+[v1.0.0 release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0).
+Installers are unsigned: Windows SmartScreen (**More info → Run
+anyway**) and macOS Gatekeeper (right-click → **Open**) warnings are
+expected until code-signing certificates exist. Verify downloads
+against `SHA256SUMS.txt`. Build-it-yourself instructions, data
 locations and security notes: [DESKTOP.md](DESKTOP.md).
+
+## 5. Android APK
+
+Download `AllBot-1.0.0-android-arm64.apk` from the v1.0.0 release and
+sideload it (arm64, Android 8+; first launch extracts ~877 MB, keep
+~1.3 GB free). The APK is debug-signed, not a Play Store build. Codex,
+Gemini CLI, and Copilot CLI are bundled; Claude Code, Antigravity,
+Grok, and Muse cannot be redistributed under their licenses, so the
+app downloads them once from the provider's official source, then you
+sign in through the official CLI login.
 
 ## Which version do I have?
 
-The version lives in the root `package.json` (`0.1.0` at the time of
-writing) and in [CHANGELOG.md](../CHANGELOG.md). The desktop scaffold
-mirrors it in `desktop/package.json` — bump both together when cutting
-a release.
+The version lives in the root `package.json` (`1.0.0`), mirrored in
+`desktop/package.json` and the Android `versionName`, and in
+[CHANGELOG.md](../CHANGELOG.md).

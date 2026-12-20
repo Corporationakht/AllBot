@@ -1,5 +1,6 @@
 <div align="center">
 
+**Download v1.0.0:** [GitHub Release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0) — Android APK, Windows, macOS, Linux, source tarball, SHA-256 checksums.
 <img src="public/icons/icon-192.png" width="96" height="96" alt="AllBot logo">
 
 # AllBot
@@ -108,7 +109,8 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
   AllBot retries the next engine and logs the switch.
 - 💻 **Desktop app scaffold** — Electron wrapper for Windows/Mac/Linux in
   `desktop/`, plus installable PWA. See [docs/DESKTOP.md](docs/DESKTOP.md).
-- ⬇️ **Releases** — download page, release script with checksums, changelog,
+- ⬇️ **Releases**
+- 🧩 **MCP management** — add MCP servers once (catalog, manual stdio/HTTP/SSE, or import `mcpServers` JSON), test tools/resources/prompts, pick per bot, and AllBot syncs the official config for Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode, Qwen, Kimi, Cline and more — preserving your config with backups, local commands only after approval. See [docs/MCP.md](docs/MCP.md). — download page, release script with checksums, changelog,
   in-app update check against GitHub Releases.
   See [docs/DOWNLOAD.md](docs/DOWNLOAD.md).
 - 🎙️ **Live voice** — hands-free talk with a bot: streaming spoken replies,
@@ -278,7 +280,7 @@ expose it. Sign in to each engine CLI as the service user afterwards
   one server (the 🔄 Sync panel shows devices seen). Provider CLI sign-ins
   stay on the server machine, where the bots actually run.
 - **Android app — 🧪 experimental / beta:** a native APK (no WebView) is in
-  [`android/`](android/). Since 0.6.0 it is ready to use: the local
+  [`android/`](android/). Since 1.0.0 it is ready to use: the local
   terminal (Alpine + Node + the CLIs whose licenses allow bundling —
   Codex, Gemini CLI, Copilot) ships inside the APK, so install goes
   straight to the official Google/email login with no setup download;
@@ -350,7 +352,7 @@ belong to their owners.
 - [ ] Engine session resume instead of history replay
 - [ ] Multi-user with per-user bot rosters
 - [ ] One-command VPS installer with tunnel + HTTPS
-- [ ] 🧪 Android app: graduate from experimental/beta to a signed release
+- [x] Android APK in the v1.0.0 GitHub Release (debug-signed sideload; store signing still pending)
 
 Full list: [docs/ROADMAP.md](docs/ROADMAP.md).
 

@@ -15,6 +15,7 @@ export function createStore(options = {}) {
     team: { members: [], invites: [] },
     marketplace: { enabledConnectors: [] },
     apiTokens: [], webhooks: [], e2ee: null,
+    mcp: { servers: [], managed: {}, lastSync: null },
     settings: { autoPickEngine: false, quotas: {} } };
   if (existsSync(file)) {
     try { data = { ...data, ...JSON.parse(readFileSync(file, "utf8")) }; } catch {}
@@ -26,6 +27,8 @@ export function createStore(options = {}) {
   data.marketplace.enabledConnectors ||= [];
   data.connectors ||= {}; data.settings ||= { autoPickEngine: false, quotas: {} };
   data.apiTokens ||= []; data.webhooks ||= []; data.e2ee ??= null;
+  data.mcp = { servers: [], managed: {}, lastSync: null, ...(data.mcp || {}) };
+  data.mcp.servers ||= []; data.mcp.managed ||= {};
   const save = () => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 });

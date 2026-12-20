@@ -1,24 +1,43 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./config.mjs";
 
-const DIR = join(ROOT, "data/history");
+const dirOf = (options = {}) =>
+  join(options.dataDir || process.env.ALLBOT_DATA_DIR || join(ROOT, "data"), "history");
 
-export function readHistory(botId) {
-  const file = join(DIR, `${botId}.json`);
+export function readHistory(botId, options = {}) {
+  const file = join(dirOf(options), `${botId}.json`);
   if (!existsSync(file)) return [];
   try {
     const data = JSON.parse(readFileSync(file, "utf8"));
     return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-export function appendHistory(botId, entry) {
-  mkdirSync(DIR, { recursive: true });
-  const history = readHistory(botId);
+export function appendHistory(botId, entry, options = {}) {
+  const dir = dirOf(options);
+  mkdirSync(dir, { recursive: true });
+  const history = readHistory(botId, options);
   history.push({ at: new Date().toISOString(), ...entry });
-  writeFileSync(join(DIR, `${botId}.json`), JSON.stringify(history.slice(-500), null, 2));
+  writeFileSync(join(dir, `${botId}.json`), JSON.stringify(history.slice(-500), null, 2));
   return history;
+}
+
+export function searchHistory(query, bots, options = {}) {
+  const q = String(query || "").toLowerCase().trim();
+  if (!q) return [];
+  const names = Object.fromEntries(bots.map((b) => [b.id, b.name]));
+  const dir = dirOf(options);
+  const ids = existsSync(dir)
+    ? readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5))
+    : bots.map((b) => b.id);
+  const out = [];
+  for (const botId of ids) {
+    for (const h of readHistory(botId, options)) {
+      if (String(h.text || "").toLowerCase().includes(q)) {
+        out.push({ botId, botName: names[botId] || botId, ...h });
+      }
+    }
+  }
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
 }

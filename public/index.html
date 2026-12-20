@@ -42,6 +42,14 @@
     <div class="side-label">Your AI team</div>
     <nav id="bots" aria-label="Bots"></nav>
     <button id="newBot" class="custom-bot" title="Create your own bot">＋ Custom bot</button>
+    <div class="feature-grid">
+      <button id="templatesBtn" class="ghost-btn">🧩 Templates</button>
+      <button id="groupsBtn" class="ghost-btn">👥 Group chat</button>
+      <button id="historySearchBtn" class="ghost-btn">🔍 Search history</button>
+      <button id="memoryBtn" class="ghost-btn">🧠 Memory</button>
+      <button id="schedulesBtn" class="ghost-btn">⏰ Schedules</button>
+      <button id="approvalsBtn" class="ghost-btn">✅ Approvals <span id="approvalCount"></span></button>
+    </div>
     <footer class="side-foot">
       <div id="userBar" hidden>
         <img id="userAvatar" alt="">
@@ -75,7 +83,12 @@
             <span aria-hidden="true">🤖</span>
             <select id="botPicker" aria-label="Bot and engine"></select>
           </label>
-          <span class="composer-hint">Enter to send · Shift+Enter new line</span>
+          <button id="attachBtn" type="button" class="icon-btn" title="Attach file/image">📎</button>
+          <input id="fileInput" type="file" hidden accept="image/*,.pdf,.txt,.md,.csv,.json">
+          <button id="micBtn" type="button" class="icon-btn" title="Voice input">🎤</button>
+          <button id="speakBtn" type="button" class="icon-btn" title="Speak replies">🔊</button>
+          <span id="attachInfo" class="composer-hint"></span>
+          <span class="composer-hint">Enter to send</span>
           <button id="send" type="submit" title="Send" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6.8l-5.6 5.6L5 11l7-7 7 7-1.4 1.4L12 6.8V19h0z" transform="rotate(90 12 12)"/></svg>
           </button>
@@ -100,6 +113,12 @@
       <h3>⚡ Activity</h3>
       <ul id="activity" class="activity"><li class="muted">No tasks yet this session.</li></ul>
     </section>
+    <section class="panel-card"><h3>🔔 Notifications</h3><div id="notifications"><p class="muted">No notifications.</p></div>
+      <button id="notifRead" class="ghost-btn wide">Mark all read</button></section>
+    <section class="panel-card"><h3>📊 Usage &amp; quota</h3><div id="usageInfo"><p class="muted">Loading…</p></div>
+      <label class="check"><input id="autoPick" type="checkbox"> Chief auto-picks a freer engine over quota</label></section>
+    <section class="panel-card"><h3>🔄 Sync</h3><div id="syncInfo"><p class="muted">Loading…</p></div></section>
+    <section class="panel-card"><h3>📎 Bot files</h3><div id="botFiles"><p class="muted">No files yet.</p></div></section>
     <button id="terminalBtn" class="ghost-btn wide subtle">&gt;_ Terminal (advanced)</button>
   </aside>
 </div>
@@ -149,6 +168,8 @@
   <form method="dialog"><button class="primary-btn">Close</button></form>
 </dialog>
 
-<script src="app.js"></script>
+<dialog id="featureDialog" class="sheet wide-sheet"><h3 id="featureTitle"></h3><div id="featureBody"></div>
+  <form method="dialog"><button class="primary-btn">Close</button></form></dialog>
+<script src="app.js"></script><script src="features.js"></script>
 </body>
 </html>

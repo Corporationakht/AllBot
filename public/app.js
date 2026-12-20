@@ -313,7 +313,7 @@ $("#composer").onsubmit = async (ev) => {
   let text = "";
   try {
     const res = await api(`/api/bots/${bot.id}/chat`, {
-      method: "POST", body: JSON.stringify({ message }),
+      method: "POST", body: JSON.stringify({ message, attachments: window.__attachments || [], approvalId: window.__approvalId || undefined }),
     });
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -333,7 +333,8 @@ $("#composer").onsubmit = async (ev) => {
           logActivity(`Chief → ${evt.botName}: ${evt.status}`);
         }
         if (evt.type === "chunk") { text += evt.text; renderRich(reply, text); }
-        if (evt.type === "done") { renderRich(reply, evt.text || text); logActivity(`${bot.name} replied`); }
+        if (evt.type === "done") { renderRich(reply, evt.text || text); logActivity(`${bot.name} replied`); window.__attachments = []; const ai=document.querySelector("#attachInfo"); if(ai) ai.textContent=""; if (window.__speak && evt.text) speechSynthesis?.speak(new SpeechSynthesisUtterance(evt.text)); }
+        if (evt.type === "approval-required") { reply.textContent = "⏸️ Approval needed before this action."; window.__pendingApproval = { approval: evt.approval, message, bot }; logActivity("Approval requested"); document.querySelector("#approvalsBtn")?.click(); }
         if (evt.type === "error") { reply.textContent = evt.error; reply.classList.add("error"); logActivity(`${bot.name} hit an error`); }
       }
       $("#messages").scrollTop = $("#messages").scrollHeight;

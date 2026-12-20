@@ -1,29 +1,80 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { join, extname } from "node:path";
+import { readFile, writeFile, mkdir, readdir, stat } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { join, extname, basename, isAbsolute } from "node:path";
 import { loadConfig, saveConfig, botFromInput, ROOT } from "./config.mjs";
 import { ENGINES, getEngine } from "./engines.mjs";
 import { runBot, buildPrompt, checkEngine } from "./runner.mjs";
 import { runChiefTurn } from "./delegate.mjs";
-import { readHistory, appendHistory } from "./history.mjs";
+import { readHistory, appendHistory, searchHistory } from "./history.mjs";
+import { createStore, TEMPLATES, needsApproval, nextRun, usageSummary, pickChiefBot, id, now } from "./store.mjs";
 import { loadAuthConfig, publicAuthConfig, createAuthenticator, AuthError } from "./auth.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
-  ".png": "image/png", ".ico": "image/x-icon" };
+  ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".gif": "image/gif", ".webp": "image/webp", ".pdf": "application/pdf", ".txt": "text/plain",
+  ".md": "text/markdown", ".csv": "text/csv" };
+const UPLOAD_TYPES = new Set(Object.keys(MIME).filter((x) =>
+  [".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".txt", ".md", ".csv", ".json"].includes(x)));
+const MAX_UPLOAD = 5 * 1024 * 1024;
 
 export function createAllBotServer(config = loadConfig(), options = {}) {
   const auth = loadAuthConfig(options.env || process.env);
   const authenticate = createAuthenticator(auth, options);
+  const store = createStore(options);
   if (!auth.clerkEnabled) {
     console.warn("⚠️  Clerk not configured — local/demo mode. Anyone who can reach this server can use your bots. Set CLERK_PUBLISHABLE_KEY (see docs/AUTH-CLERK.md) before exposing it.");
   }
-  return createServer(async (req, res) => {
+  const memoryPrompt = () => store.data.memory.length
+    ? `\nShared memory about the user (use it, do not repeat it unnecessarily):\n` +
+      store.data.memory.map((m) => `- ${m.text}`).join("\n") : "";
+  const recordUsage = (bot, prompt, text) => {
+    const chars = String(prompt).length + String(text).length;
+    store.data.usage.push({ at: now(), botId: bot.id, engine: bot.engine,
+      chars, estTokens: Math.ceil(chars / 4) });
+    store.data.usage = store.data.usage.slice(-1000);
+    store.save();
+  };
+  const runTracked = async (bot, prompt, opts = {}) => {
+    const text = await runBot(bot, prompt, {
+      timeoutMs: config.timeoutMs, maxOutputBytes: config.maxOutputBytes,
+      onChunk: opts.onChunk });
+    recordUsage(bot, prompt, text);
+    return text;
+  };
+  const notify = (title, body, botId) => {
+    store.data.notifications.unshift({ id: id("ntf"), at: now(), title, body, botId, read: false });
+    store.data.notifications = store.data.notifications.slice(0, 100);
+    store.save();
+  };
+  async function runSchedule(schedule) {
+    const bot = config.bots.find((b) => b.id === schedule.botId) || config.bots[0];
+    appendHistory(bot.id, { from: "user", text: `[Scheduled] ${schedule.prompt}` }, options);
+    const text = await runTracked(bot,
+      buildPrompt(bot, readHistory(bot.id, options), schedule.prompt) + memoryPrompt());
+    appendHistory(bot.id, { from: "bot", text }, options);
+    schedule.lastRunAt = now();
+    schedule.nextRunAt = nextRun(schedule);
+    store.save();
+    notify(`Scheduled: ${schedule.name}`, text.slice(0, 200), bot.id);
+    return text;
+  }
+  const timer = setInterval(async () => {
+    for (const s of store.data.schedules) {
+      if (s.enabled && s.nextRunAt && new Date(s.nextRunAt) <= new Date()) {
+        try { await runSchedule(s); } catch (e) { notify(`Scheduled failed: ${s.name}`, e.message, s.botId); }
+      }
+    }
+  }, options.scheduleCheckMs || 30000);
+  timer.unref?.();
+
+  const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
       const send = (code, body, type = "application/json") => {
         res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
-        res.end(typeof body === "string" ? body : JSON.stringify(body));
+        res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
       };
       if (url.pathname === "/api/health") return send(200, { ok: true, bots: config.bots.length });
       if (url.pathname === "/api/config") return send(200, { auth: publicAuthConfig(auth) });
@@ -34,33 +85,29 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           throw e;
         }
       }
-      const readJson = async () => {
+      const readJson = async (limit = 65536) => {
         let raw = "";
         for await (const chunk of req) {
           raw += chunk;
-          if (raw.length > 65536) throw new Error("body too large");
+          if (raw.length > limit) throw new Error("body too large");
         }
         return JSON.parse(raw || "{}");
       };
       const publicBot = (b) => ({ ...b, engineName: getEngine(b.engine)?.name });
-      if (url.pathname === "/api/bots" && req.method === "GET") {
-        return send(200, config.bots.map(publicBot));
-      }
+      const workspaceDir = (bot) => isAbsolute(bot.workspace) ? bot.workspace : join(ROOT, bot.workspace);
+
+      // ---- bots ----
+      if (url.pathname === "/api/bots" && req.method === "GET") return send(200, config.bots.map(publicBot));
       if (url.pathname === "/api/bots" && req.method === "POST") {
-        // + Custom bot: create and persist.
         try {
           const bot = botFromInput(await readJson());
-          if (config.bots.some((b) => b.id === bot.id)) {
-            return send(409, { error: `A bot named "${bot.name}" already exists` });
-          }
-          config.bots.push(bot);
-          saveConfig(config, options);
+          if (config.bots.some((b) => b.id === bot.id)) return send(409, { error: `A bot named "${bot.name}" already exists` });
+          config.bots.push(bot); saveConfig(config, options);
           return send(201, publicBot(bot));
         } catch (e) { return send(400, { error: e.message }); }
       }
       const patch = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)$/);
       if (patch && req.method === "PATCH") {
-        // Bot settings: swap engine/model, edit role/workspace, persisted.
         const i = config.bots.findIndex((b) => b.id === patch[1]);
         if (i < 0) return send(404, { error: "bot not found" });
         try {
@@ -73,58 +120,264 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         const checks = await Promise.all(ENGINES.map(checkEngine));
         return send(200, ENGINES.map((e, i) => ({ ...e, ...checks[i] })));
       }
+
+      // ---- shared memory ----
+      if (url.pathname === "/api/memory" && req.method === "GET") return send(200, store.data.memory);
+      if (url.pathname === "/api/memory" && req.method === "POST") {
+        const { text } = await readJson();
+        if (!String(text || "").trim()) return send(400, { error: "text is required" });
+        const item = { id: id("mem"), text: String(text).trim(), at: now() };
+        store.data.memory.push(item); store.save();
+        return send(201, item);
+      }
+      const mem = url.pathname.match(/^\/api\/memory\/([\w-]+)$/);
+      if (mem && (req.method === "PATCH" || req.method === "DELETE")) {
+        const i = store.data.memory.findIndex((m) => m.id === mem[1]);
+        if (i < 0) return send(404, { error: "memory not found" });
+        if (req.method === "DELETE") store.data.memory.splice(i, 1);
+        else store.data.memory[i].text = String((await readJson()).text || "").trim();
+        store.save();
+        return send(200, { ok: true });
+      }
+
+      // ---- schedules + notifications ----
+      if (url.pathname === "/api/schedules" && req.method === "GET") return send(200, store.data.schedules);
+      if (url.pathname === "/api/schedules" && req.method === "POST") {
+        const b = await readJson();
+        if (!b.prompt?.trim()) return send(400, { error: "prompt is required" });
+        const s = { id: id("sch"), name: b.name || "Scheduled task",
+          botId: b.botId || "chief", prompt: b.prompt.trim(),
+          kind: ["daily", "weekly", "interval"].includes(b.kind) ? b.kind : "daily",
+          time: b.time || "09:00", weekday: b.weekday ?? 1,
+          everyMinutes: b.everyMinutes || 60, enabled: b.enabled !== false, lastRunAt: null };
+        s.nextRunAt = nextRun(s);
+        store.data.schedules.push(s); store.save();
+        return send(201, s);
+      }
+      const sch = url.pathname.match(/^\/api\/schedules\/([\w-]+)(\/run)?$/);
+      if (sch) {
+        const s = store.data.schedules.find((x) => x.id === sch[1]);
+        if (!s) return send(404, { error: "schedule not found" });
+        if (sch[2] && req.method === "POST") {
+          try { return send(200, { ok: true, text: await runSchedule(s) }); }
+          catch (e) { return send(500, { error: e.message }); }
+        }
+        if (req.method === "PATCH") {
+          Object.assign(s, await readJson());
+          s.nextRunAt = nextRun(s); store.save();
+          return send(200, s);
+        }
+        if (req.method === "DELETE") {
+          store.data.schedules = store.data.schedules.filter((x) => x.id !== s.id);
+          store.save(); return send(200, { ok: true });
+        }
+      }
+      if (url.pathname === "/api/notifications" && req.method === "GET") return send(200, store.data.notifications);
+      if (url.pathname === "/api/notifications/read" && req.method === "POST") {
+        store.data.notifications.forEach((n) => { n.read = true; }); store.save();
+        return send(200, { ok: true });
+      }
+
+      // ---- files ----
+      const files = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/files(?:\/([^/]+))?$/);
+      if (files) {
+        const bot = config.bots.find((b) => b.id === files[1]);
+        if (!bot) return send(404, { error: "bot not found" });
+        const dir = join(workspaceDir(bot), "uploads");
+        if (req.method === "GET" && !files[2]) {
+          await mkdir(dir, { recursive: true });
+          const names = await readdir(dir).catch(() => []);
+          const list = [];
+          for (const name of names) {
+            const st = await stat(join(dir, name)).catch(() => null);
+            if (st?.isFile()) list.push({ name, size: st.size, at: st.mtime.toISOString() });
+          }
+          return send(200, list);
+        }
+        if (req.method === "GET" && files[2]) {
+          const name = basename(decodeURIComponent(files[2]));
+          const path = join(dir, name);
+          if (!existsSync(path)) return send(404, { error: "file not found" });
+          res.writeHead(200, { "content-type": MIME[extname(name)] || "application/octet-stream",
+            "content-disposition": `attachment; filename="${name}"` });
+          return res.end(await readFile(path));
+        }
+        if (req.method === "POST") {
+          try {
+            const b = await readJson(MAX_UPLOAD * 2);
+            const name = basename(String(b.name || "upload.txt")).replace(/[^\w.\- ]/g, "_");
+            if (!UPLOAD_TYPES.has(extname(name).toLowerCase())) {
+              return send(400, { error: `File type not allowed: ${extname(name)}` });
+            }
+            const buf = Buffer.from(String(b.dataBase64 || ""), "base64");
+            if (!buf.length || buf.length > MAX_UPLOAD) return send(400, { error: "File empty or over 5 MB" });
+            await mkdir(dir, { recursive: true });
+            await writeFile(join(dir, name), buf);
+            return send(201, { name, size: buf.length, path: join(dir, name) });
+          } catch (e) { return send(400, { error: e.message }); }
+        }
+      }
+
+      // ---- groups ----
+      if (url.pathname === "/api/groups" && req.method === "GET") return send(200, store.data.groups);
+      if (url.pathname === "/api/groups" && req.method === "POST") {
+        const b = await readJson();
+        const botIds = (b.botIds || []).filter((x) => config.bots.some((bot) => bot.id === x));
+        if (botIds.length < 2) return send(400, { error: "Pick at least 2 bots" });
+        const g = { id: id("grp"), name: b.name || "Group chat", botIds, messages: [], at: now() };
+        store.data.groups.push(g); store.save();
+        return send(201, g);
+      }
+      const grp = url.pathname.match(/^\/api\/groups\/([\w-]+)\/chat$/);
+      if (grp && req.method === "POST") {
+        const g = store.data.groups.find((x) => x.id === grp[1]);
+        if (!g) return send(404, { error: "group not found" });
+        const { message } = await readJson();
+        if (!message?.trim()) return send(400, { error: "message is required" });
+        g.messages.push({ from: "user", text: message.trim(), at: now() });
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        const line = (o) => res.write(JSON.stringify(o) + "\n");
+        try {
+          const members = g.botIds.map((x) => config.bots.find((b) => b.id === x)).filter(Boolean);
+          const chief = members.find((b) => b.id === "chief") || members[0];
+          line({ type: "moderator", text: `${chief.name} moderates: ${members.map((b) => b.name).join(", ")}` });
+          for (const bot of members) {
+            line({ type: "group-bot", status: "started", botId: bot.id, botName: bot.name, emoji: bot.emoji });
+            const text = await runTracked(bot,
+              buildPrompt(bot, [], `Group chat "${g.name}". Answer as ${bot.name}, briefly, adding your angle: ${message}`) + memoryPrompt());
+            g.messages.push({ from: bot.id, botName: bot.name, text, at: now() });
+            line({ type: "group-bot", status: "done", botId: bot.id, botName: bot.name, emoji: bot.emoji, text });
+          }
+          store.save();
+          line({ type: "done" });
+        } catch (e) { line({ type: "error", error: e.message }); }
+        return res.end();
+      }
+
+      // ---- approvals ----
+      if (url.pathname === "/api/approvals" && req.method === "GET") return send(200, store.data.approvals);
+      const appr = url.pathname.match(/^\/api\/approvals\/([\w-]+)\/decide$/);
+      if (appr && req.method === "POST") {
+        const a = store.data.approvals.find((x) => x.id === appr[1]);
+        if (!a) return send(404, { error: "approval not found" });
+        const { decision } = await readJson();
+        a.status = decision === "approved" ? "approved" : "rejected";
+        a.decidedAt = now(); store.save();
+        return send(200, a);
+      }
+
+      // ---- search, sync, templates, usage ----
+      if (url.pathname === "/api/search") {
+        return send(200, searchHistory(url.searchParams.get("q") || "", config.bots, options));
+      }
+      if (url.pathname === "/api/sync" && req.method === "GET") {
+        return send(200, { ok: true, serverTime: now(), authMode: auth.clerkEnabled ? "clerk" : "local",
+          bots: config.bots.length, devices: store.data.devices,
+          note: "Same Clerk account + same AllBot server = same bots/history on phone and laptop. Local CLI logins stay on each device." });
+      }
+      if (url.pathname === "/api/sync/heartbeat" && req.method === "POST") {
+        const b = await readJson();
+        const name = String(b.device || "device").slice(0, 60);
+        const found = store.data.devices.find((d) => d.name === name);
+        if (found) found.lastSeenAt = now();
+        else store.data.devices.push({ name, lastSeenAt: now() });
+        store.save();
+        return send(200, { ok: true, devices: store.data.devices });
+      }
+      if (url.pathname === "/api/templates" && req.method === "GET") return send(200, TEMPLATES);
+      const tpl = url.pathname.match(/^\/api\/templates\/([\w-]+)\/create$/);
+      if (tpl && req.method === "POST") {
+        const t = TEMPLATES.find((x) => x.id === tpl[1]);
+        if (!t) return send(404, { error: "template not found" });
+        try {
+          let bot = botFromInput(t);
+          if (config.bots.some((b) => b.id === bot.id)) {
+            bot = botFromInput({ ...t, name: `${t.name} 2` });
+          }
+          config.bots.push(bot); saveConfig(config, options);
+          return send(201, publicBot(bot));
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/usage" && req.method === "GET") return send(200, usageSummary(store));
+      if (url.pathname === "/api/usage/settings" && req.method === "PATCH") {
+        const b = await readJson();
+        if (typeof b.autoPickEngine === "boolean") store.data.settings.autoPickEngine = b.autoPickEngine;
+        if (b.quotas && typeof b.quotas === "object") store.data.settings.quotas = b.quotas;
+        store.save();
+        return send(200, usageSummary(store));
+      }
+
+      // ---- chat ----
       const m = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/(messages|chat)$/);
       if (m) {
         const bot = config.bots.find((b) => b.id === m[1]);
         if (!bot) return send(404, { error: "bot not found" });
-        if (m[2] === "messages") return send(200, readHistory(bot.id));
+        if (m[2] === "messages") return send(200, readHistory(bot.id, options));
         if (req.method !== "POST") return send(405, { error: "POST only" });
-        let raw = "";
-        for await (const chunk of req) {
-          raw += chunk;
-          if (raw.length > 65536) return send(413, { error: "message too large" });
-        }
-        const message = JSON.parse(raw || "{}").message?.trim();
+        const body = await readJson();
+        const message = String(body.message || "").trim();
         if (!message) return send(400, { error: "message is required" });
-        const history = readHistory(bot.id);
-        appendHistory(bot.id, { from: "user", text: message });
+        const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5) : [];
+        let attachText = "";
+        for (const name of attachments) {
+          const safe = basename(String(name));
+          const path = join(workspaceDir(bot), "uploads", safe);
+          if (!existsSync(path)) continue;
+          attachText += `\nAttached file: ${path}`;
+          if ([".txt", ".md", ".csv", ".json"].includes(extname(safe).toLowerCase())) {
+            attachText += `\n--- ${safe} ---\n${readFileSync(path, "utf8").slice(0, 8000)}`;
+          } else {
+            attachText += " (binary/image file in your workspace; open it with your tools if supported)";
+          }
+        }
         res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
         const line = (obj) => res.write(JSON.stringify(obj) + "\n");
+        // Sensitive action gate: pause and ask the user first.
+        if (needsApproval(message) && !body.approvalId) {
+          const a = { id: id("apr"), botId: bot.id, action: message, status: "pending", at: now() };
+          store.data.approvals.unshift(a); store.save();
+          line({ type: "approval-required", approval: a });
+          return res.end();
+        }
+        if (body.approvalId) {
+          const a = store.data.approvals.find((x) => x.id === body.approvalId);
+          if (!a || a.status !== "approved") {
+            line({ type: "error", error: "Action not approved." });
+            return res.end();
+          }
+        }
+        const history = readHistory(bot.id, options);
+        appendHistory(bot.id, { from: "user", text: message, attachments }, options);
         try {
-          const run = (b, prompt, { delegated = false } = {}) => runBot(b, prompt, {
-            timeoutMs: config.timeoutMs, maxOutputBytes: config.maxOutputBytes,
-            // Only Chief's own answer streams into the bubble; delegated
-            // work reports through delegation events instead.
-            onChunk: delegated ? undefined : (t) => line({ type: "chunk", text: t }),
-          });
+          const effective = bot.id === "chief" ? pickChiefBot(bot, config.bots, store) : bot;
+          const run = (b, prompt, { delegated = false } = {}) => runTracked(b, prompt, {
+            onChunk: delegated ? undefined : (t) => line({ type: "chunk", text: t }) });
           let text;
+          const fullMessage = message + attachText + memoryPrompt();
           if (bot.id === "chief") {
-            // Chief delegates sub-tasks to Research / custom bots, then
-            // combines their results into one answer.
             text = await runChiefTurn({
-              chief: bot, bots: config.bots, message, history, buildPrompt,
+              chief: effective, bots: config.bots, message: fullMessage, history, buildPrompt,
               emit: (evt) => {
-                if (evt.status === "started") {
-                  appendHistory(evt.botId, { from: "user", text: `[Delegated by Chief] ${evt.task}` });
-                }
+                if (evt.status === "started") appendHistory(evt.botId, { from: "user", text: `[Delegated by Chief] ${evt.task}` }, options);
                 line(evt);
               },
               run: async (b, prompt, opts) => {
                 const out = await run(b, prompt, opts);
-                if (opts?.delegated) appendHistory(b.id, { from: "bot", text: out });
+                if (opts?.delegated) appendHistory(b.id, { from: "bot", text: out }, options);
                 return out;
               },
             });
           } else {
-            text = await run(bot, buildPrompt(bot, history, message));
+            text = await run(bot, buildPrompt(bot, history, fullMessage));
           }
-          appendHistory(bot.id, { from: "bot", text });
+          appendHistory(bot.id, { from: "bot", text }, options);
           line({ type: "done", text });
         } catch (e) {
           line({ type: "error", error: e.message });
         }
         return res.end();
       }
+
       const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
       if (!/^[a-z0-9._-]+(\/[a-z0-9._-]+)?$/i.test(file) || file.includes("..")) {
         return send(404, { error: "not found" });
@@ -141,6 +394,8 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       res.end(JSON.stringify({ error: e.message }));
     }
   });
+  server.on("close", () => clearInterval(timer));
+  return server;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

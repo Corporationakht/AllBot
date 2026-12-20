@@ -325,6 +325,11 @@ Daftar lengkap: [docs/ROADMAP.md](docs/ROADMAP.md).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Bagaimana server, runner, dan auth saling terhubung |
 | [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) | 🧪 Beta Android: terminal lokal di HP-mu |
 | [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) | ⚠️ OAuth langganan eksperimental + risikonya |
+| [docs/MARKETPLACE.md](docs/MARKETPLACE.md) | Marketplace skill/konektor, install satu klik |
+| [docs/TEAM.md](docs/TEAM.md) | Peran tim, undangan, bot bersama/pribadi |
+| [docs/I18N.md](docs/I18N.md) | Bahasa UI (id/en/es/ja) |
+| [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md) | Matriks uji perangkat + smoke test |
+| [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) | Audit keamanan + perbaikan |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Yang sudah jadi, yang berikutnya |
 | [README.md](README.md) | README ini dalam bahasa Inggris |
 

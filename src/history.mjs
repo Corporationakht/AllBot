@@ -2,11 +2,15 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 
 import { join } from "node:path";
 import { ROOT } from "./config.mjs";
 
+const safeBotId = (botId) => {
+  if (!/^[a-z0-9-]+$/.test(String(botId || ""))) throw new Error("Invalid bot id");
+  return botId;
+};
 const dirOf = (options = {}) =>
   join(options.dataDir || process.env.ALLBOT_DATA_DIR || join(ROOT, "data"), "history");
 
 export function readHistory(botId, options = {}) {
-  const file = join(dirOf(options), `${botId}.json`);
+  const file = join(dirOf(options), `${safeBotId(botId)}.json`);
   if (!existsSync(file)) return [];
   try {
     const data = JSON.parse(readFileSync(file, "utf8"));
@@ -19,7 +23,7 @@ export function appendHistory(botId, entry, options = {}) {
   mkdirSync(dir, { recursive: true });
   const history = readHistory(botId, options);
   history.push({ at: new Date().toISOString(), ...entry });
-  writeFileSync(join(dir, `${botId}.json`), JSON.stringify(history.slice(-500), null, 2));
+  writeFileSync(join(dir, `${safeBotId(botId)}.json`), JSON.stringify(history.slice(-500), null, 2), { mode: 0o600 });
   return history;
 }
 
@@ -45,6 +49,6 @@ export function searchHistory(query, bots, options = {}) {
 export function writeHistory(botId, history, options = {}) {
   const dir = dirOf(options);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${botId}.json`),
-    JSON.stringify(Array.isArray(history) ? history.slice(-500) : [], null, 2));
+  writeFileSync(join(dir, `${safeBotId(botId)}.json`),
+    JSON.stringify(Array.isArray(history) ? history.slice(-500) : [], null, 2), { mode: 0o600 });
 }

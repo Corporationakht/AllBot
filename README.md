@@ -343,6 +343,11 @@ Full list: [docs/ROADMAP.md](docs/ROADMAP.md).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the server, runner, and auth fit together |
 | [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) | 🧪 Android beta: local terminal on your phone |
 | [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) | ⚠️ Experimental subscription OAuth + risks |
+| [docs/MARKETPLACE.md](docs/MARKETPLACE.md) | Marketplace: curated skills/connectors, one-click install |
+| [docs/TEAM.md](docs/TEAM.md) | Team roles, invites, shared/private bots |
+| [docs/I18N.md](docs/I18N.md) | UI languages (id/en/es/ja) |
+| [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md) | Device test matrix + smoke scripts |
+| [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) | Security audit + fixes applied |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What's done, what's next |
 | [README.id.md](README.id.md) | This README in Bahasa Indonesia |
 

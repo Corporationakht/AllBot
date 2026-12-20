@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { ROOT } from "./config.mjs";
 import { getEngine } from "./engines.mjs";
+import { cliEnv } from "./security.mjs";
 
 export function buildPrompt(bot, history, message) {
   const recent = history.slice(-10)
@@ -43,7 +44,7 @@ export function runBot(bot, prompt, { timeoutMs, maxOutputBytes, onChunk } = {})
     const child = spawn(engine.command, args, {
       cwd,
       shell: false,
-      env: { ...process.env, ...(bot.env || {}) },
+      env: cliEnv(bot.env || {}),
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

@@ -68,8 +68,13 @@ test("connectors, browser, computer approval, skills, onboarding", async () => {
     r=await json("/api/computer/run","POST",{command:"disk"});
     assert.equal(r.status,202);
     r=await json("/api/computer/run","POST",{command:"disk",approved:true});
+    assert.equal(r.status,202); // approved:true alone never self-approves
+    await json(`/api/approvals/${r.data.approval.id}/decide`,"POST",{decision:"approved"});
+    r=await json("/api/computer/run","POST",{command:"disk",approvalId:r.data.approval.id});
     assert.match(r.data.output,/Filesystem|Size|\//);
-    r=await json("/api/computer/run","POST",{command:"rm-rf",approved:true});
+    r=await json("/api/computer/run","POST",{command:"rm-rf"});
+    await json(`/api/approvals/${r.data.approval.id}/decide`,"POST",{decision:"approved"});
+    r=await json("/api/computer/run","POST",{command:"rm-rf",approvalId:r.data.approval.id});
     assert.equal(r.status,400);
     const skills=await json("/api/skills");
     assert.ok(skills.data.length>=5);

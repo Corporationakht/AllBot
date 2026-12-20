@@ -4,6 +4,7 @@ import { join, isAbsolute } from "node:path";
 import { createSign, randomUUID } from "node:crypto";
 import { ROOT } from "./config.mjs";
 import * as skillInstallModule from "./skill-install.mjs";
+import { assertPublicUrl } from "./security.mjs";
 
 export const CONNECTORS = [
   { id:"github", name:"GitHub", icon:"🐙", auth:"token", fields:["token"], actions:["me","repos","issues","create_issue"], sensitive:["create_issue"], help:"Personal access token from github.com/settings/tokens" },
@@ -23,7 +24,7 @@ export function publicConnectors(store){
 const need=(s,...f)=>{for(const k of f) if(!s?.fields?.[k]) throw new Error(`Connector not configured: missing ${k}`);};
 async function req(fetchImpl,url,opts={}){
   const r=await fetchImpl(url,{...opts,signal:AbortSignal.timeout(opts.timeoutMs||20000)});
-  const text=await r.text();
+  const text=(await r.text()).slice(0,2*1024*1024);
   let data; try{data=JSON.parse(text);}catch{data=text;}
   if(!r.ok) throw new Error(`HTTP ${r.status}: ${String(text).slice(0,300)}`);
   return data;
@@ -47,6 +48,7 @@ export async function runConnector(store,id,action,params={},fetchImpl=fetch){
   const J=(o)=>({method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(o)});
   if(id==="rss"){
     const url=params.url; if(!url) throw new Error("url is required");
+    await assertPublicUrl(url,{resolveDns:fetchImpl===fetch});
     const text=await req(fetchImpl,url,{headers:{"user-agent":"AllBot/0.2"}});
     if(action==="fetch_url") return {url,text:htmlToText(String(text)).slice(0,12000)};
     const items=[...String(text).matchAll(/<item[\s\S]*?<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)]
@@ -57,8 +59,8 @@ export async function runConnector(store,id,action,params={},fetchImpl=fetch){
     const h={authorization:`Bearer ${f.token}`,accept:"application/vnd.github+json","user-agent":"AllBot"};
     if(action==="me") return req(fetchImpl,"https://api.github.com/user",{headers:h});
     if(action==="repos") return req(fetchImpl,"https://api.github.com/user/repos?per_page=30&sort=updated",{headers:h});
-    if(action==="issues") return req(fetchImpl,`https://api.github.com/repos/${params.repo}/issues?per_page=30`,{headers:h});
-    return req(fetchImpl,`https://api.github.com/repos/${params.repo}/issues`,
+    if(action==="issues") return req(fetchImpl,`https://api.github.com/repos/${String(params.repo||"").split("/").map(encodeURIComponent).join("/")}/issues?per_page=30`,{headers:h});
+    return req(fetchImpl,`https://api.github.com/repos/${String(params.repo||"").split("/").map(encodeURIComponent).join("/")}/issues`,
       {method:"POST",headers:{...h,"content-type":"application/json"},
        body:JSON.stringify({title:params.title,body:params.body||""})});
   }
@@ -67,7 +69,7 @@ export async function runConnector(store,id,action,params={},fetchImpl=fetch){
     if(action==="me") return req(fetchImpl,`${base}/getMe`);
     return req(fetchImpl,`${base}/sendMessage`,J({chat_id:params.chatId||f.chatId,text:params.text}));
   }
-  if(id==="webhook"){ need(s,"url");
+  if(id==="webhook"){ need(s,"url"); await assertPublicUrl(f.url,{resolveDns:fetchImpl===fetch});
     return req(fetchImpl,f.url,{method:"POST",
       headers:{"content-type":"application/json",...(f.secret?{"x-allbot-secret":f.secret}:{})},
       body:JSON.stringify(params.payload??params)});
@@ -97,7 +99,7 @@ export function htmlToText(html){
     .replace(/<[^>]+>/g," ")).replace(/\s+/g," ").trim();
 }
 export async function browseUrl(url,fetchImpl=fetch){
-  if(!/^https?:\/\//.test(url)) throw new Error("Only http/https URLs");
+  await assertPublicUrl(url,{resolveDns:fetchImpl===fetch});
   const html=await req(fetchImpl,url,{headers:{"user-agent":"AllBot Browser Agent"}});
   const title=(String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||"";
   const links=[...String(html).matchAll(/<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)].slice(0,30)
@@ -122,7 +124,7 @@ async function screenshot(url){
   });
 }
 export async function submitForm({action,method="post",fields={}},fetchImpl=fetch){
-  if(!/^https?:\/\//.test(action)) throw new Error("Only http/https URLs");
+  await assertPublicUrl(action,{resolveDns:fetchImpl===fetch});
   const body=new URLSearchParams(fields);
   const url=method.toLowerCase()==="get"?`${action}?${body}`:action;
   const text=await req(fetchImpl,url,method.toLowerCase()==="get"?{}:
@@ -176,9 +178,18 @@ export function exportBackup({config,store,histories}){
 export function importBackup(data){
   if(data?.app!=="allbot") throw new Error("Not an AllBot backup");
   const clean=(x)=>JSON.parse(JSON.stringify(x??null));
-  return {bots:clean(data.bots||[]),memory:clean(data.memory||[]),
+  // Never import executable bot fields: args/env/workspace are stripped;
+  // server re-validates bots through botFromInput and forces workspace.
+  const bots=(Array.isArray(data.bots)?data.bots:[]).slice(0,50).map((b)=>({
+    id:b?.id,name:b?.name,emoji:b?.emoji,icon:b?.icon,engine:b?.engine,model:b?.model,
+    role:b?.role,fallbacks:Array.isArray(b?.fallbacks)?b.fallbacks:[],
+    skills:Array.isArray(b?.skills)?b.skills:[],visibility:b?.visibility}));
+  const histories={};
+  for(const [k,v] of Object.entries(data.histories||{}))
+    if(/^[a-z0-9-]+$/.test(k)&&Array.isArray(v)) histories[k]=clean(v).slice(-500);
+  return {bots,memory:clean(data.memory||[]).slice?.(0,500)||[],
     schedules:clean(data.schedules||[]),groups:clean(data.groups||[]),
-    settings:clean(data.settings||{}),histories:clean(data.histories||{})};
+    settings:clean(data.settings||{}),histories};
 }
 export async function runWithFallback(bot,prompt,runner,log=()=>{}){
   const engines=[bot.engine,...(bot.fallbacks||[]).filter(e=>e&&e!==bot.engine)];

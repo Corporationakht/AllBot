@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllBot — one chat app for a team of AI bots</title>
+<meta name="description" content="AllBot puts every AI subscription you already pay for into one roster of bots. Each provider's official CLI signs in and runs locally on your own device. Local-first, self-hosted, zero dependencies, MIT.">
+<meta property="og:title" content="AllBot — one chat app for a team of AI bots">
+<meta property="og:description" content="Your AI subscriptions, officially, in one chat. Local-first and self-hosted — no AllBot cloud.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/allbot-logo.png">
+<link rel="icon" type="image/png" href="assets/icon-512.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="AllBot home">
+    <img src="assets/allbot-logo.png" alt="" width="38" height="38">
+    <span>AllBot</span>
+  </a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#download">Download</a>
+    <a href="#docs">Docs</a>
+    <a class="btn btn-small" href="https://github.com/Corporationakht/AllBot">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <img class="hero-logo" src="assets/allbot-logo.png" alt="AllBot logo — three AI orbs in a gradient chat bubble" width="132" height="132">
+    <h1>One chat app for a team of AI bots —<br><span class="grad">each powered by the AI subscription you already pay for.</span></h1>
+    <p class="lede">Sign in the friendly way (Google / email). Behind the scenes, each
+      provider's <strong>official CLI</strong> signs in and runs <strong>locally on your
+      own device</strong>. AllBot is just the bridge and the chat UI — everything stays
+      local, and every user brings their own accounts, RAM, and storage.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#download">Get AllBot</a>
+      <a class="btn" href="https://github.com/Corporationakht/AllBot">Star on GitHub</a>
+    </div>
+    <ul class="badges" aria-label="Project facts">
+      <li>MIT licensed</li>
+      <li>Node.js ≥ 20</li>
+      <li>Zero dependencies</li>
+      <li>Local-first · no cloud</li>
+      <li>Status: beta</li>
+    </ul>
+    <figure class="shot">
+      <img src="assets/allbot-ui.svg" alt="AllBot desktop UI: Chief and Research bot roster, feature buttons, chat with delegation, and AI accounts / notifications / usage / sync panels" width="1280" height="800">
+      <figcaption>The AllBot web UI — Chief + Research roster, chat, and accounts / notifications / usage / sync panels. Light and dark themes included.</figcaption>
+    </figure>
+  </section>
+
+  <section id="team" class="section">
+    <h2>Meet the default team</h2>
+    <p class="sub">AllBot starts with exactly two bots, and chat opens on <strong>Chief</strong>.
+      Add your own with <strong>＋ Custom bot</strong> — name, task, engine, model, workspace.</p>
+    <div class="team">
+      <article class="bot-card">
+        <img src="assets/chief.png" alt="" width="72" height="72">
+        <h3>Chief</h3>
+        <p class="engine">Claude Code</p>
+        <p>Your main chat. Plans, delegates sub-tasks to the team in parallel,
+          and combines the reports into one answer that credits each bot.</p>
+      </article>
+      <article class="bot-card">
+        <img src="assets/research.png" alt="" width="72" height="72">
+        <h3>Research</h3>
+        <p class="engine">Antigravity</p>
+        <p>Facts, sources, checking claims. Chief hands research-shaped
+          questions here automatically — or ask directly with <code>@Research</code>.</p>
+      </article>
+      <article class="bot-card dashed">
+        <div class="plus" aria-hidden="true">＋</div>
+        <h3>Your bots</h3>
+        <p class="engine">Any supported engine</p>
+        <p>Coding, writing, data, content, server… each custom bot gets its own
+          role prompt, workspace folder, and chat history.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <h2>Features</h2>
+    <p class="sub">Everything runs on <strong>your</strong> AllBot server with
+      <strong>your</strong> provider accounts. There is no AllBot cloud.</p>
+    <div class="grid">
+      <article><h3>🤖 A team, not a tab bar</h3><p>Many named bots, each pinned to an engine (provider CLI), a role prompt, its own workspace and history. Chief delegates and synthesizes.</p></article>
+      <article><h3>🔑 Your subscriptions, officially</h3><p>Bots run through each provider's official CLI, signed in with your account. AllBot never sees, copies, or proxies your credentials.</p></article>
+      <article><h3>🧠 Shared memory</h3><p>Teach the team once — facts and preferences are injected into every bot's prompt, delegation and schedules included.</p></article>
+      <article><h3>⏰ Scheduled tasks</h3><p>Daily, weekly, or every N minutes. Results land in the bot's history and the notifications panel.</p></article>
+      <article><h3>📎 Files, images &amp; voice</h3><p>Attach files and images, download bot outputs, talk with voice input and spoken replies in the browser.</p></article>
+      <article><h3>👥 Group chat &amp; approvals</h3><p>Group chat with Chief as moderator, plus an approval gate before sensitive actions run.</p></article>
+      <article><h3>🔌 Connectors &amp; skills</h3><p>GitHub, Telegram, webhooks, RSS and more; per-bot skills, built-in or installed from GitHub.</p></article>
+      <article><h3>🌐 Browser &amp; computer control</h3><p>Browser agent (open / read / form / screenshot) and a safe-list computer control with audit log — approval every run.</p></article>
+      <article><h3>📊 Usage &amp; fallback</h3><p>Usage/quota estimates per engine, Chief auto-pick, and per-bot engine fallback when a provider is down.</p></article>
+      <article><h3>🔄 Phone ↔ laptop sync</h3><p>Same server, every screen: responsive web UI / PWA with light &amp; dark themes, installable to your home screen.</p></article>
+      <article><h3>💾 Backup &amp; export</h3><p>Export/import your setup and history as plain files — tokens are never included. History is just JSON on your disk.</p></article>
+      <article><h3>🪶 Zero dependencies</h3><p>Node.js ≥ 20 standard library only. No <code>npm install</code> to run the server, no telemetry, nothing phoning home.</p></article>
+    </div>
+    <p class="note">Honest limits for every feature are documented in
+      <a href="https://github.com/Corporationakht/AllBot/blob/main/docs/FEATURES.md">docs/FEATURES.md</a> —
+      delegation routing is rule-based, memory is manual, usage is an estimate, and so on.</p>
+  </section>
+
+  <section id="how" class="section">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Run the server on your device.</strong> Laptop, home server, or your own VPS — <code>npm start</code>, bound to <code>127.0.0.1</code> by default.</li>
+      <li><strong>Sign in friendly.</strong> Clerk login (Google, GitHub, email…) verified server-side, with an optional email allowlist so only you can use your bots.</li>
+      <li><strong>Bots run the official CLIs.</strong> Claude Code, Codex, Antigravity and friends execute locally, signed in with your own subscription. Credentials never enter AllBot.</li>
+      <li><strong>Chat from anywhere you reach your server.</strong> Browser, installed PWA, or the Electron desktop shell — same history, memory, and files.</li>
+    </ol>
+  </section>
+
+  <section id="download" class="section">
+    <h2>Download &amp; install</h2>
+    <p class="sub"><strong>Honest status:</strong> AllBot is beta and local-first. There are no
+      official signed installers yet — every option below runs the server on your own
+      device with your own provider accounts.</p>
+
+    <div class="install">
+      <div class="install-head">
+        <span>Quick start — Node.js ≥ 20, zero dependencies</span>
+        <button type="button" class="copy" data-copy="git clone https://github.com/Corporationakht/AllBot.git&#10;cd AllBot&#10;npm start">Copy</button>
+      </div>
+      <pre><code>git clone https://github.com/Corporationakht/AllBot.git
+cd AllBot
+npm start            # http://127.0.0.1:8787</code></pre>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Option</th><th>Best for</th><th>You need</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://github.com/Corporationakht/AllBot">Git clone</a></td><td>Following development, contributing</td><td>Node.js ≥ 20, git</td></tr>
+          <tr><td><a href="https://github.com/Corporationakht/AllBot/blob/main/docs/DOWNLOAD.md">Source tarball</a></td><td>Laptop / home server / your VPS</td><td>Node.js ≥ 20</td></tr>
+          <tr><td><a href="https://github.com/Corporationakht/AllBot/blob/main/docs/DOWNLOAD.md#3-install-as-an-app-pwa">Install as an app (PWA)</a></td><td>Phone home screen, laptop dock</td><td>A running AllBot server + browser</td></tr>
+          <tr><td><a href="https://github.com/Corporationakht/AllBot/blob/main/docs/DESKTOP.md">Desktop app (Electron)</a></td><td>Windows / macOS / Linux window, no terminal</td><td>Build it yourself today (NSIS · dmg · AppImage/deb); CI artifacts on GitHub Actions</td></tr>
+          <tr><td>Android</td><td>Phone</td><td>See <code>android/</code> in the repo — separate from desktop</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Whichever you pick, install and sign in to the provider CLIs you want on the
+      machine that runs the server — <code>npm run check-engines</code> shows what is ready.
+      Before exposing your server beyond localhost, enable Clerk + the email allowlist and
+      put it behind HTTPS. Never expose local/demo mode.</p>
+  </section>
+
+  <section id="docs" class="section">
+    <h2>Docs</h2>
+    <div class="grid docs-grid">
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/FEATURES.md"><h3>Features</h3><p>What each feature does — and honestly, where it stops.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/DOWNLOAD.md"><h3>Download &amp; install</h3><p>Tarball, git, PWA, desktop — pick your row.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/ENGINES.md"><h3>Engines</h3><p>Supported provider CLIs and how to sign each in.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/ARCHITECTURE.md"><h3>Architecture</h3><p>Server, delegation, storage, security model.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/DESKTOP.md"><h3>Desktop app</h3><p>Electron shell, installers, data locations.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/DEVICE-TESTING.md"><h3>Device testing</h3><p>OS/device matrix, smoke tests, verified results.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/AUTH-CLERK.md"><h3>Auth (Clerk)</h3><p>Friendly sign-in + email allowlist setup.</p></a>
+      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/ROADMAP.md"><h3>Roadmap</h3><p>Where AllBot is headed next.</p></a>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <img src="assets/allbot-logo.png" alt="" width="34" height="34">
+  <p><strong>AllBot</strong> — open source under the
+    <a href="https://github.com/Corporationakht/AllBot/blob/main/LICENSE">MIT license</a>.
+    No cloud, no telemetry, your accounts stay yours.</p>
+  <p class="foot-links">
+    <a href="https://github.com/Corporationakht/AllBot">GitHub</a> ·
+    <a href="https://github.com/Corporationakht/AllBot/blob/main/README.id.md">Bahasa Indonesia</a> ·
+    <a href="https://github.com/Corporationakht/AllBot/blob/main/CONTRIBUTING.md">Contributing</a> ·
+    <a href="https://github.com/Corporationakht/AllBot/blob/main/SECURITY.md">Security</a>
+  </p>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>

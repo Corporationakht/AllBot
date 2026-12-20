@@ -1,0 +1,146 @@
+# Build desktop installers for Windows / macOS / Linux and upload them
+# as workflow ARTIFACTS only. This workflow never creates a GitHub
+# Release and never publishes: desktop/package.json sets
+# "publish": null and every dist script passes --publish never.
+#
+# Signing is optional and env/secret driven (electron-builder native):
+#   Windows/macOS code signing : CSC_LINK (base64 .pfx/.p12 or URL)
+#                                CSC_KEY_PASSWORD
+#                                (Windows-only override: WIN_CSC_LINK /
+#                                 WIN_CSC_KEY_PASSWORD)
+#   macOS notarization         : APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,
+#                                APPLE_TEAM_ID (+ a signing cert above)
+# With no secrets set, builds are unsigned (SmartScreen/Gatekeeper
+# warnings on install are expected) and still succeed.
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "src/**"
+      - "public/**"
+      - "skills/**"
+      - "config/**"
+      - "package.json"
+      - ".github/workflows/desktop.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows (NSIS + portable)
+            script: dist:win
+            artifact: allbot-desktop-windows
+          - os: macos-latest
+            label: macOS (dmg + zip)
+            script: dist:mac
+            artifact: allbot-desktop-macos
+          - os: ubuntu-latest
+            label: Linux (AppImage + deb)
+            script: dist:linux
+            artifact: allbot-desktop-linux
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package.json
+
+      # deb target needs fakeroot on the Linux runner.
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot
+
+      # `npm ci` when desktop/package-lock.json is committed, else
+      # `npm install`. Electron download is ~100 MB+; the npm cache
+      # above keeps repeat runs fast.
+      - name: Install Electron toolchain
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      # Export signing secrets ONLY when set. Passing empty strings for
+      # CSC_LINK & friends makes electron-builder try (and fail) to
+      # sign with an empty certificate, so unset secrets must stay unset.
+      - name: Configure optional code signing
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for var in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD \
+                     APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!var}" ]; then
+              # Delimiter form: CSC_LINK base64 may contain newlines.
+              {
+                echo "$var<<ALLBOT_EOF"
+                echo "${!var}"
+                echo "ALLBOT_EOF"
+              } >> "$GITHUB_ENV"
+              echo "signing: $var is set"
+            fi
+          done
+          if [ -z "$CSC_LINK" ] && [ -z "$WIN_CSC_LINK" ]; then
+            echo "signing: no certificate secret — building UNSIGNED"
+            # Stop electron-builder hunting the macOS keychain for an identity.
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+          fi
+          # Notarize only when Apple credentials exist (needs a cert too).
+          if [ "$RUNNER_OS" = "macOS" ] && [ -n "$APPLE_ID" ] && [ -n "$CSC_LINK" ]; then
+            echo "ALLBOT_NOTARIZE=1" >> "$GITHUB_ENV"
+            echo "signing: macOS notarization enabled"
+          fi
+
+      - name: Build installer
+        run: |
+          if [ -n "${ALLBOT_NOTARIZE:-}" ]; then
+            npx electron-builder --mac --publish never -c.mac.notarize=true
+          else
+            npm run ${{ matrix.script }}
+          fi
+
+      - name: List build output
+        run: ls -lh dist/
+
+      # Artifacts only — deliberately no release/publish step.
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb

@@ -1,1 +1,119 @@
-{"build":{"appId":"studio.lembarkreatif.allbot","asar":true,"directories":{"output":"dist"},"extraResources":[{"from":"../src","to":"allbot-app/src"},{"from":"../public","to":"allbot-app/public"},{"filter":["*.example.json"],"from":"../config","to":"allbot-app/config"},{"from":"../package.json","to":"allbot-app/package.json"},{"from":"../LICENSE","to":"allbot-app/LICENSE"}],"files":["main.cjs","package.json"],"linux":{"category":"Utility","icon":"../public/icons/icon-512.png","maintainer":"AllBot contributors","target":["AppImage","deb"]},"mac":{"category":"public.app-category.productivity","gatekeeperAssess":false,"hardenedRuntime":true,"icon":"../public/icons/icon-512.png","target":["dmg","zip"]},"nsis":{"allowToChangeInstallationDirectory":true,"oneClick":false,"perMachine":false},"productName":"AllBot","win":{"icon":"../public/icons/icon-512.png","target":["nsis","portable"]}},"description":"AllBot desktop shell (Electron) — wraps the local AllBot server for Windows, macOS and Linux.","devDependencies":{"electron":"^33.0.0","electron-builder":"^25.0.0"},"engines":{"node":">=20"},"license":"MIT","main":"main.cjs","name":"allbot-desktop","private":true,"scripts":{"dist":"electron-builder","dist:linux":"electron-builder --linux","dist:mac":"electron-builder --mac","dist:win":"electron-builder --win","pack":"electron-builder --dir","start":"electron ."},"version":"0.1.0"}
+{
+  "name": "allbot-desktop",
+  "version": "0.2.0",
+  "description": "AllBot desktop shell (Electron) — wraps the local AllBot server for Windows, macOS and Linux.",
+  "license": "MIT",
+  "author": "AllBot contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Corporationakht/AllBot.git"
+  },
+  "private": true,
+  "main": "main.cjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "studio.lembarkreatif.allbot",
+    "productName": "AllBot",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "artifactName": "AllBot-${version}-${os}-${arch}.${ext}",
+    "publish": null,
+    "forceCodeSigning": false,
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../src",
+        "to": "allbot-app/src"
+      },
+      {
+        "from": "../public",
+        "to": "allbot-app/public"
+      },
+      {
+        "from": "../skills",
+        "to": "allbot-app/skills"
+      },
+      {
+        "from": "../config",
+        "filter": [
+          "*.example.json"
+        ],
+        "to": "allbot-app/config"
+      },
+      {
+        "from": "../package.json",
+        "to": "allbot-app/package.json"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "allbot-app/LICENSE"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../public/icons/icon-512.png"
+    },
+    "nsis": {
+      "artifactName": "AllBot-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AllBot",
+      "uninstallDisplayName": "AllBot ${version}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "../public/icons/icon-512.png",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "AllBot ${version}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "../public/icons/icon-512.png",
+      "maintainer": "AllBot contributors",
+      "synopsis": "One chat app for a team of AI bots",
+      "description": "AllBot is a local-first chat app for a team of AI bots, each powered by the AI subscription you already pay for through the provider's official CLI."
+    },
+    "deb": {
+      "artifactName": "allbot_${version}_${arch}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "AllBot-${version}-${arch}.${ext}"
+    }
+  }
+}

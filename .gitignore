@@ -11,3 +11,4 @@ android/local.properties
 *.apk
 data/allbot-store.json
 skills-installed/
+desktop/dist/

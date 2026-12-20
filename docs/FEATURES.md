@@ -128,10 +128,7 @@ The 📎 button in the composer uploads a file to the current bot's workspace
 - The UI attaches **one file at a time** (you can attach several in a row;
   the server accepts up to 5 per message). Uploading the same filename
   again overwrites it. There is no delete button for bot files yet.
-- Known issue: the Download link is a plain browser link, so when Clerk or
-  token auth is enabled the download request carries no auth header and
-  can be rejected (401). Uploads and attaching work normally; downloading
-  works in local/demo mode. Fixing this is on the roadmap.
+- Downloads go through the authenticated API, so Clerk/token mode works.
 
 ## Voice input + spoken replies 🎤 🔊
 

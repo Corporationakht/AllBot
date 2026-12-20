@@ -86,6 +86,10 @@ menggabungkan hasilnya.
   engine, dengan opsi Chief otomatis memilih engine yang lebih longgar
   bila melewati kuota yang kamu tetapkan. (Hanya estimasi lokal — AllBot
   tidak bisa membaca kuota langganan provider.)
+- 🎒 **Skill dari GitHub** — tempel `owner/repo` atau URL repo/subfolder di
+  dialog 🎒 Skills, pilih skill dari repo multi-skill, update/hapus kapan
+  saja. Script di dalam skill tidak pernah jalan otomatis dan butuh
+  persetujuan sebelum skill diaktifkan.
 - 🔄 **Sync HP ↔ laptop** — akun Clerk yang sama + server milikmu sendiri
   = bot, riwayat, memori, dan jadwal yang sama di semua layar.
 - 🧪 **Coba sebelum menghubungkan** — bot mock bawaan untuk menjelajahi UI

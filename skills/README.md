@@ -144,3 +144,15 @@ Penting:
 4. Pakai hari ini dengan menyalin `prompt`-nya ke role custom bot baru.
 5. Uji dengan 2–3 contoh prompt; perbaiki `prompt` kalau bot melanggar
    batas atau format output.
+
+
+## Install dari repo GitHub
+
+Di UI AllBot: **🎒 Skills** → tempel `owner/repo` atau URL repo/subfolder
+GitHub → **Install from GitHub**. Repo berisi banyak skill akan menampilkan
+pilihan skill mana yang dipasang. Skill terpasang disimpan lokal di
+`skills-installed/` (tidak masuk git) lengkap dengan sumber + commit, bisa
+di-update/dihapus dari dialog yang sama. Arsip divalidasi (batas ukuran/jumlah
+file, path traversal dan symlink ditolak). Script di dalam skill **tidak
+pernah dijalankan otomatis**; mengaktifkan skill berisi script butuh
+persetujuan eksplisit setelah daftar scriptnya ditampilkan.

@@ -94,7 +94,10 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
   commands only, approval every run, audit log. No arbitrary shell.
   See [docs/COMPUTER-CONTROL.md](docs/COMPUTER-CONTROL.md).
 - 🎒 **Skills** — folder skills (`SKILL.md` + `skill.json`): Konten, Saham,
-  Server, Coding, Riset. Enable per bot in the 🎒 Skills dialog.
+  Server, Coding, Riset. **Install more from any public GitHub repo** in the
+  🎒 Skills dialog (paste `owner/repo` or a repo/subfolder URL; pick from
+  multi-skill repos, update/remove anytime). Scripts inside a skill are
+  never run automatically and need approval before enabling.
 - 👋 **Onboarding** — first open guides sign-in, connecting AI accounts,
   and picking a template.
 - 🔔 **Push notifications** — Web Push when VAPID keys are configured,

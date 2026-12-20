@@ -12,6 +12,7 @@ import { loadAuthConfig, publicAuthConfig, createAuthenticator, AuthError } from
 import { publicConnectors, connectorDef, runConnector, googleAuthUrl, googleExchangeCode,
   browseUrl, submitForm, SAFE_COMMANDS, runComputer, loadSkills, skillPrompt,
   exportBackup, importBackup, runWithFallback, vapidConfig, sendWebPush, checkUpdate } from "./platform.mjs";
+import { installGitHubSkills, removeInstalledSkill, updateInstalledSkill } from "./skill-install.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
@@ -39,7 +40,8 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
     store.data.usage = store.data.usage.slice(-1000);
     store.save();
   };
-  const skills = loadSkills();
+  let skills = loadSkills(ROOT, options);
+  const refreshSkills = () => { skills = loadSkills(ROOT, options); return skills; };
   const audit = (kind, detail) => {
     store.data.audit.unshift({ id: id("aud"), at: now(), kind, detail: String(detail).slice(0, 500) });
     store.data.audit = store.data.audit.slice(0, 500); store.save();
@@ -405,13 +407,54 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
       if (url.pathname === "/api/audit") return send(200, store.data.audit);
       if (url.pathname === "/api/skills" && req.method === "GET") return send(200,
-        skills.map(({ prompt, ...rest }) => rest));
+        refreshSkills().map(({ prompt, ...rest }) => rest));
+      const skillInstallStream = async (run) => {
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        const line = (o) => res.write(JSON.stringify(o) + "\n");
+        try {
+          const result = await run((p) => line({ type: "progress", ...p }));
+          refreshSkills();
+          line({ type: "done", ...result,
+            skills: skills.map(({ prompt, ...rest }) => rest) });
+        } catch (e) { line({ type: "error", error: e.message }); }
+        return res.end();
+      };
+      if (url.pathname === "/api/skills/install" && req.method === "POST") {
+        const b = await readJson();
+        return skillInstallStream((onProgress) => installGitHubSkills(b,
+          { ...options, fetchImpl: options.fetchImpl || fetch, onProgress })
+          .then((r) => { audit("skill-install", b.source || b.url || ""); return r; }));
+      }
+      const skillItem = url.pathname.match(/^\/api\/skills\/([a-z0-9-]+)(\/update)?$/);
+      if (skillItem && skillItem[2] && req.method === "POST") {
+        return skillInstallStream((onProgress) => updateInstalledSkill(skillItem[1],
+          { ...options, fetchImpl: options.fetchImpl || fetch, onProgress })
+          .then((r) => { audit("skill-update", skillItem[1]); return r; }));
+      }
+      if (skillItem && !skillItem[2] && req.method === "DELETE") {
+        try {
+          const r = removeInstalledSkill(skillItem[1], options);
+          for (const bot of config.bots) bot.skills = (bot.skills || []).filter((x) => x !== skillItem[1]);
+          saveConfig(config, options); refreshSkills();
+          audit("skill-remove", skillItem[1]);
+          return send(200, r);
+        } catch (e) { return send(404, { error: e.message }); }
+      }
       const skillBot = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/skills$/);
       if (skillBot && req.method === "POST") {
         const bot = config.bots.find((b) => b.id === skillBot[1]);
         if (!bot) return send(404, { error: "bot not found" });
         const b = await readJson();
-        bot.skills = (b.skills || []).filter((x) => skills.some((s) => s.id === x));
+        refreshSkills();
+        const wanted = (b.skills || []).filter((x) => skills.some((s) => s.id === x));
+        const unapproved = wanted.map((x) => skills.find((s) => s.id === x))
+          .filter((s) => s.requiresApproval && !(bot.skills || []).includes(s.id)
+            && !(b.approvedSkillIds || []).includes(s.id));
+        if (unapproved.length) return send(403, {
+          error: `Skill contains scripts and needs approval: ${unapproved.map((s) => s.name).join(", ")}`,
+          approvalRequired: true,
+          skills: unapproved.map((s) => ({ id: s.id, name: s.name, scripts: s.scripts })) });
+        bot.skills = wanted;
         saveConfig(config, options);
         return send(200, publicBot(bot));
       }

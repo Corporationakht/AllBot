@@ -22,7 +22,7 @@ AllBot cloud.
 | Connectors (GitHub/Telegram/webhook/RSS/Google/WhatsApp/Zernio) | 🔌 Connectors | ✅ token/OAuth, approval for sensitive |
 | Browser agent (open/read/form/screenshot) | 🌐 Browser, `/browse` | ✅ screenshot needs Chromium |
 | Computer control safe list + audit | 🖥️ Computer, `/computer` | ✅ approval every run |
-| Skills per bot | 🎒 Skills | ✅ folder skills |
+| Skills per bot | 🎒 Skills | ✅ built-in + install from GitHub |
 | Onboarding | first open | ✅ |
 | Web Push + in-app notifications | 💾 Backup & push | ✅ push needs VAPID |
 | Backup export/import (no tokens) | 💾 Backup & push | ✅ |
@@ -302,7 +302,14 @@ server (protect that file; it is git-ignored via `data/`), Google needs
 your own OAuth client, WhatsApp/Zernio need their paid/API accounts,
 browser screenshots need a local Chromium/Chrome, computer control is a
 fixed safe-command list (not arbitrary shell, no mouse/keyboard control),
-and skills are prompt packs, not sandboxed code plugins.
+and skills are prompt packs, not sandboxed code plugins. Skills can be
+installed from any public GitHub repo in the 🎒 Skills dialog
+(`owner/repo`, repo URL, or `/tree/<branch>/<subfolder>` URL; multi-skill
+repos let you pick). Downloads are validated (10 MB archive / 500 files /
+2 MB per file, path traversal and links rejected), installed under
+`skills-installed/` with source + commit recorded, and scripts inside a
+skill are listed and need explicit approval before the skill can be
+enabled — AllBot never runs them automatically.
 
 ## Onboarding, push, backup, fallback, desktop, releases
 

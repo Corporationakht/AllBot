@@ -13,6 +13,13 @@ Release notes for a new version can be drafted from git history with
 
 ### Added
 
+- Install skills from GitHub: paste `owner/repo` or a repo/subfolder URL
+  in the 🎒 Skills dialog, pick from multi-skill repos, update/remove
+  installed skills. Archives are validated (size/file limits, no path
+  traversal, no links), source + commit are recorded in
+  `skills-installed/` (git-ignored), and scripts inside a skill are
+  never run automatically — enabling such a skill needs approval.
+
 - Desktop scaffold in `desktop/`: a locked-down Electron shell
   (contextIsolation, no Node in the renderer, no preload) that runs
   the local AllBot server on `127.0.0.1` and opens it in a window.

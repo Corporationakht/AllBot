@@ -10,3 +10,4 @@ android/build/
 android/local.properties
 *.apk
 data/allbot-store.json
+skills-installed/

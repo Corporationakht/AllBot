@@ -95,20 +95,102 @@ F("#computerBtn").onclick = async () => {
 };
 
 /* skills */
+async function skillInstallStream(path,payload,onEvent){
+  const r=await api(path,{method:"POST",body:JSON.stringify(payload)});
+  if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||r.status);
+  const reader=r.body.getReader(), dec=new TextDecoder(); let buf="",done=null;
+  for(;;){
+    const {value,done:ended}=await reader.read(); if(ended)break;
+    buf+=dec.decode(value,{stream:true});
+    const lines=buf.split("\n"); buf=lines.pop();
+    for(const line of lines){ if(!line.trim())continue;
+      const evt=JSON.parse(line); onEvent?.(evt);
+      if(evt.type==="error") throw new Error(evt.error);
+      if(evt.type==="done") done=evt;
+    }
+  }
+  return done;
+}
 F("#skillsBtn").onclick = async () => {
   const list=await PJ("/api/skills");
   const body=openFeature("🎒 Skills",
-    `<p class="muted">Enable skills per bot. Skill = folder with SKILL.md + skill.json in <code>skills/</code>.</p>`+
-    list.map(s=>row(`${s.icon||"🎒"} ${s.name}`,s.description,
+    `<p class="muted">Install a skill from a public GitHub repo, then enable it per bot.
+     Markdown skills activate directly; scripts inside a skill are <strong>never run automatically</strong>
+     and need your approval before enabling.</p>
+     <div class="inline-form wrap">
+       <input id="skillSource" placeholder="owner/repo or https://github.com/owner/repo/tree/main/subfolder" style="flex:3">
+       <input id="skillBranch" placeholder="branch (optional)">
+       <input id="skillSubfolder" placeholder="subfolder (optional)">
+       <button id="skillInstall" class="primary-btn">Install from GitHub</button></div>
+     <div id="skillProgress"></div><div id="skillCandidates"></div>
+     <h4>Installed &amp; built-in skills</h4>`+
+    list.map(s=>row(`${s.icon||"🎒"} ${s.name}`,
+      `${s.description||""}${s.installed?` · from ${s.source}@${s.branch}${s.commit?` (${String(s.commit).slice(0,7)})`:""}`:" · built-in"}`+
+      `${s.requiresApproval?` · ⚠️ scripts: ${(s.scripts||[]).join(", ")}`:""}`,
       bots.map(b=>`<label class="check"><input type="checkbox" data-skill="${s.id}" data-bot="${b.id}"
-        ${(b.skills||[]).includes(s.id)?"checked":""}> ${escF(b.name)}</label>`).join(" "))).join(""));
+        ${(b.skills||[]).includes(s.id)?"checked":""}> ${escF(b.name)}</label>`).join(" ")+
+      (s.installed?` <button class="ghost-btn" data-skill-update="${s.id}">Update</button>
+       <button class="ghost-btn" data-skill-remove="${s.id}">Remove</button>`:""))).join(""));
+  const progress=body.querySelector("#skillProgress");
+  const runInstall=async(payload)=>{
+    progress.innerHTML=`<p class="muted">⏳ Starting…</p>`;
+    try{
+      const done=await skillInstallStream("/api/skills/install",payload,(evt)=>{
+        if(evt.type==="progress") progress.innerHTML=`<p class="muted">⏳ ${escF(evt.message)}</p>`;});
+      if(done?.needsSelection){
+        progress.innerHTML=`<p class="muted">This repo contains ${done.candidates.length} skills — pick which to install:</p>`;
+        const box=body.querySelector("#skillCandidates");
+        box.innerHTML=done.candidates.map(c=>`<label class="check">
+          <input type="checkbox" data-candidate="${escF(c.path)}" checked>
+          <strong>${escF(c.icon||"🎒")} ${escF(c.name)}</strong> <code>${escF(c.path||"(repo root)")}</code>
+          ${escF(c.description||"")}${c.requiresApproval?` ⚠️ scripts: ${escF((c.scripts||[]).join(", "))}`:""}</label>`).join("")+
+          `<button id="skillInstallSelected" class="primary-btn">Install selected</button>`;
+        box.querySelector("#skillInstallSelected").onclick=()=>{
+          const selected=[...box.querySelectorAll("[data-candidate]:checked")].map(x=>x.dataset.candidate);
+          if(!selected.length){progress.innerHTML=`<p class="error-text">Pick at least one skill.</p>`;return;}
+          box.innerHTML=""; runInstall({...payload,selected});};
+        return;
+      }
+      progress.innerHTML=`<p>✅ Installed: ${escF((done?.installed||[]).map(s=>s.name).join(", "))}</p>`;
+      logActivity("Skill installed from GitHub");
+      setTimeout(()=>F("#skillsBtn").click(),600);
+    }catch(e){ progress.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }
+  };
+  body.querySelector("#skillInstall").onclick=()=>{
+    const source=body.querySelector("#skillSource").value.trim();
+    if(!source){progress.innerHTML=`<p class="error-text">Paste a GitHub repo first.</p>`;return;}
+    runInstall({source,branch:body.querySelector("#skillBranch").value.trim()||undefined,
+      subfolder:body.querySelector("#skillSubfolder").value.trim()||undefined});};
+  body.querySelectorAll("[data-skill-update]").forEach(b=>b.onclick=async()=>{
+    progress.innerHTML=`<p class="muted">⏳ Updating…</p>`;
+    try{
+      await skillInstallStream(`/api/skills/${b.dataset.skillUpdate}/update`,{},(evt)=>{
+        if(evt.type==="progress") progress.innerHTML=`<p class="muted">⏳ ${escF(evt.message)}</p>`;});
+      progress.innerHTML=`<p>✅ Updated.</p>`; setTimeout(()=>F("#skillsBtn").click(),600);
+    }catch(e){ progress.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }});
+  body.querySelectorAll("[data-skill-remove]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("Remove this installed skill from all bots?")) return;
+    await PJ(`/api/skills/${b.dataset.skillRemove}`,{method:"DELETE"});
+    bots=await PJ("/api/bots"); F("#skillsBtn").click();});
   body.querySelectorAll("[data-skill]").forEach(cb=>cb.onchange=async()=>{
     const bot=bots.find(b=>b.id===cb.dataset.bot);
+    const skill=list.find(s=>s.id===cb.dataset.skill);
     const skills=new Set(bot.skills||[]);
-    cb.checked?skills.add(cb.dataset.skill):skills.delete(cb.dataset.skill);
-    const updated=await PJ(`/api/bots/${bot.id}/skills`,{method:"POST",
-      body:JSON.stringify({skills:[...skills]})});
-    Object.assign(bot,updated); logActivity(`Skills updated for ${bot.name}`);});
+    let approvedSkillIds=[];
+    if(cb.checked){
+      if(skill.requiresApproval){
+        const ok=confirm(`"${skill.name}" contains scripts:\n\n${(skill.scripts||[]).join("\n")}\n\n`+
+          `AllBot will not run them automatically. Enable the skill for ${bot.name} anyway?`);
+        if(!ok){cb.checked=false;return;}
+        approvedSkillIds=[skill.id];
+      }
+      skills.add(cb.dataset.skill);
+    } else skills.delete(cb.dataset.skill);
+    try{
+      const updated=await PJ(`/api/bots/${bot.id}/skills`,{method:"POST",
+        body:JSON.stringify({skills:[...skills],approvedSkillIds})});
+      Object.assign(bot,updated); logActivity(`Skills updated for ${bot.name}`);
+    }catch(e){ cb.checked=!cb.checked; progress.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }});
 };
 
 /* backup, push, update, fallback */

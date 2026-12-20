@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { createSign, randomUUID } from "node:crypto";
 import { ROOT } from "./config.mjs";
+import * as skillInstallModule from "./skill-install.mjs";
 
 export const CONNECTORS = [
   { id:"github", name:"GitHub", icon:"🐙", auth:"token", fields:["token"], actions:["me","repos","issues","create_issue"], sensitive:["create_issue"], help:"Personal access token from github.com/settings/tokens" },
@@ -145,16 +146,22 @@ export function runComputer(name,{cwd,approved}={}){
   const r=spawnSync(def.cmd,def.args,{cwd:cwd||ROOT,timeout:15000,encoding:"utf8",shell:false});
   return {command:name,exitCode:r.status,output:String(r.stdout||r.stderr||"").slice(0,8000)};
 }
-export function loadSkills(root=ROOT){
-  const dir=join(root,"skills"); if(!existsSync(dir)) return [];
-  const out=[];
-  for(const name of readdirSync(dir,{withFileTypes:true}).filter(d=>d.isDirectory())){
+export function loadSkills(root=ROOT,options={}){
+  const dir=join(root,"skills"); const out=[];
+  if(existsSync(dir)) for(const name of readdirSync(dir,{withFileTypes:true}).filter(d=>d.isDirectory())){
     const metaPath=join(dir,name.name,"skill.json"), mdPath=join(dir,name.name,"SKILL.md");
     if(!existsSync(metaPath)) continue;
     try{const meta=JSON.parse(readFileSync(metaPath,"utf8"));
-      out.push({...meta,prompt:existsSync(mdPath)?readFileSync(mdPath,"utf8"):""});
+      out.push({...meta,installed:false,scripts:[],requiresApproval:false,
+        prompt:existsSync(mdPath)?readFileSync(mdPath,"utf8"):""});
     }catch{}
   }
+  // Skills installed from GitHub live outside the repo (skills-installed/).
+  try{
+    const {loadInstalledSkills}=skillInstallModule;
+    for(const s of loadInstalledSkills(options))
+      if(!out.some(x=>x.id===s.id)) out.push(s);
+  }catch{}
   return out;
 }
 export function skillPrompt(bot,skills){

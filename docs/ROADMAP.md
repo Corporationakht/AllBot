@@ -9,6 +9,8 @@
 - [ ] Voice notes in/out
 - [ ] Per-bot memory files (about-me, project notes) injected into prompts
 - [ ] Engine session resume (`--continue`-style flags) instead of history replay
-- [ ] Multi-user with per-user tokens
+- [x] Clerk sign-in (Google/GitHub/email) + email allowlist
+- [ ] Native Android auth (Custom Tab / Clerk native SDK) for Google OAuth in APK
+- [ ] Multi-user with per-user bot rosters
 - [ ] One-command VPS installer with tunnel + HTTPS
 - [ ] Signed release APK + Play Store listing

@@ -38,9 +38,21 @@ pernah melihat/menyimpan kredensialmu. Daftar lengkap + cara login:
 - APK Android: folder [`android/`](android/), build dengan
   `android/build-apk.sh` (JDK 17 + Android SDK).
 
+## Login pengguna (Clerk)
+
+Login AllBot memakai [Clerk](https://clerk.com): Google, GitHub, email,
+dan provider lain yang diaktifkan di dashboard Clerk. Plan Hobby gratis
+(50.000 monthly retained users, maks. 3 social connection, dicek Des 2026)
+cukup untuk pemakaian pribadi. Isi `CLERK_PUBLISHABLE_KEY` +
+`ALLBOT_ALLOWED_EMAILS` agar hanya kamu yang bisa memakai bot. Tanpa
+Clerk, AllBot mode lokal/demo dengan peringatan — hanya untuk
+`127.0.0.1`. Token lama `ALLBOT_TOKEN` tetap didukung.
+Panduan lengkap: [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+
 ## Keamanan
 
 CLI dijalankan tanpa shell, prompt satu argumen, folder kerja per bot,
-timeout, batas output, token opsional `ALLBOT_TOKEN`, riwayat JSON lokal.
+timeout, batas output, login Clerk terverifikasi di server (RS256/JWKS),
+allowlist email, token lama `ALLBOT_TOKEN`, riwayat JSON lokal.
 
 Lisensi MIT © Ahmad Hirzi Ainul Amin

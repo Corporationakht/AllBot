@@ -53,22 +53,36 @@ works, and which ones need an API key instead.
 - **Android APK:** native shell in [`android/`](android/) showing the same
   UI; build with `android/build-apk.sh` (JDK 17 + Android SDK).
 
+## Sign-in (Clerk)
+
+AllBot uses [Clerk](https://clerk.com) for user sign-in: Google, GitHub,
+email, and other providers you enable in the Clerk dashboard. The free
+Hobby plan (50,000 monthly retained users, up to 3 social connections,
+checked Dec 2026) is plenty for personal use. Set
+`CLERK_PUBLISHABLE_KEY` plus an `ALLBOT_ALLOWED_EMAILS` allowlist so only
+you can use your bots. Without Clerk, AllBot runs in local/demo mode with
+a warning — fine on `127.0.0.1`, never expose it that way. The legacy
+`ALLBOT_TOKEN` shared token still works as an alternative.
+Full guide (Bahasa Indonesia): [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+
 ## Deploy on a VPS
 
 See [deploy/](deploy/): a systemd unit and an install script. Bind stays on
-`127.0.0.1` by default — put it behind your reverse proxy / tunnel and set
-`ALLBOT_TOKEN` so only you can use it.
+`127.0.0.1` by default — put it behind your reverse proxy / tunnel, enable
+Clerk sign-in with an email allowlist, and only then expose it.
 
 ## Safety
 
 - CLIs are spawned **without a shell**; the prompt is a single argv entry.
 - Per-bot working directory, hard timeout, output size cap.
-- Optional shared token (`ALLBOT_TOKEN`) for every API call.
+- Clerk sign-in verified server-side (RS256/JWKS), optional email
+  allowlist, legacy shared token (`ALLBOT_TOKEN`) still supported.
 - Chat history is plain JSON in `data/history/` on your server.
 
 ## Docs
 
 - [docs/ENGINES.md](docs/ENGINES.md) — every AI that can sign in, verified Dec 2026
+- [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) — Clerk sign-in setup (Bahasa Indonesia)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/ROADMAP.md](docs/ROADMAP.md)
 - [README.id.md](README.id.md) — Bahasa Indonesia

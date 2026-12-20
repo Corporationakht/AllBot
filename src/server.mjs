@@ -5,12 +5,17 @@ import { loadConfig, ROOT } from "./config.mjs";
 import { ENGINES, getEngine } from "./engines.mjs";
 import { runBot, buildPrompt, checkEngine } from "./runner.mjs";
 import { readHistory, appendHistory } from "./history.mjs";
+import { loadAuthConfig, publicAuthConfig, createAuthenticator, AuthError } from "./auth.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml" };
 
-export function createAllBotServer(config = loadConfig()) {
-  const token = process.env.ALLBOT_TOKEN || "";
+export function createAllBotServer(config = loadConfig(), options = {}) {
+  const auth = loadAuthConfig(options.env || process.env);
+  const authenticate = createAuthenticator(auth, options);
+  if (!auth.clerkEnabled) {
+    console.warn("⚠️  Clerk not configured — local/demo mode. Anyone who can reach this server can use your bots. Set CLERK_PUBLISHABLE_KEY (see docs/AUTH-CLERK.md) before exposing it.");
+  }
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://localhost");
@@ -19,8 +24,13 @@ export function createAllBotServer(config = loadConfig()) {
         res.end(typeof body === "string" ? body : JSON.stringify(body));
       };
       if (url.pathname === "/api/health") return send(200, { ok: true, bots: config.bots.length });
-      if (url.pathname.startsWith("/api/") && token && req.headers["x-allbot-token"] !== token) {
-        return send(401, { error: "unauthorized" });
+      if (url.pathname === "/api/config") return send(200, { auth: publicAuthConfig(auth) });
+      if (url.pathname.startsWith("/api/")) {
+        try { await authenticate(req); }
+        catch (e) {
+          if (e instanceof AuthError) return send(e.status, { error: e.message });
+          throw e;
+        }
       }
       if (url.pathname === "/api/bots") {
         return send(200, config.bots.map((b) => ({ ...b, engineName: getEngine(b.engine)?.name })));

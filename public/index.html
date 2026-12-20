@@ -9,14 +9,32 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<section id="loginScreen" hidden>
+  <div class="login-card">
+    <div class="logo">🤖</div>
+    <h1>AllBot</h1>
+    <p>Sign in to chat with your AI team.</p>
+    <div id="clerkSignIn"></div>
+    <p id="loginError" class="error-text"></p>
+    <button id="loginLogout" hidden>Sign out and use another account</button>
+  </div>
+</section>
 <aside id="sidebar">
   <header class="side-head">
     <div class="logo">🤖</div>
     <div><strong>AllBot</strong><small>One app, every AI you own</small></div>
     <button id="theme" title="Toggle theme">🌙</button>
   </header>
+  <div id="authWarning" class="auth-warning" hidden></div>
   <nav id="bots"></nav>
-  <footer class="side-foot"><button id="enginesBtn">Engines &amp; sign-in status</button></footer>
+  <footer class="side-foot">
+    <div id="userBar" hidden>
+      <img id="userAvatar" alt="">
+      <span><strong id="userName"></strong><small id="userEmail"></small></span>
+      <button id="logoutBtn" title="Sign out">⎋</button>
+    </div>
+    <button id="enginesBtn">Engines &amp; sign-in status</button>
+  </footer>
 </aside>
 <main id="chatPane">
   <header class="chat-head">

@@ -8,8 +8,11 @@ User=allbot
 WorkingDirectory=/opt/allbot
 Environment=HOST=127.0.0.1
 Environment=PORT=8787
-# Set a long random token; the app asks for it once per browser session.
-# Environment=ALLBOT_TOKEN=change-me
+# Clerk sign-in (recommended, see docs/AUTH-CLERK.md). Or use an
+# EnvironmentFile=/etc/allbot.env with the variables from .env.example.
+# Environment=CLERK_PUBLISHABLE_KEY=pk_live_xxxxxxxx
+# Environment=ALLBOT_ALLOWED_EMAILS=you@example.com
+# Legacy alternative: Environment=ALLBOT_TOKEN=change-me-long-random
 ExecStart=/usr/bin/node src/server.mjs
 Restart=on-failure
 RestartSec=3

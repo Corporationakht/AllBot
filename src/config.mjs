@@ -46,6 +46,8 @@ export function validateConfig(cfg) {
       throw new Error(`Bot ${bot.id} uses ${bot.engine}, which cannot be connected yet`);
     }
     bot.icon = botIcon(bot);
+    // Team visibility: "shared" (whole team) or "private" (owner/admin).
+    bot.visibility = bot.visibility === "private" ? "private" : "shared";
     bot.role = bot.role || "";
     bot.workspace = bot.workspace || `data/workspaces/${bot.id}`;
   }
@@ -66,7 +68,7 @@ export function saveConfig(cfg, options = {}) {
   const path = configSavePath(options);
   mkdirSync(dirname(path), { recursive: true });
   const { bots, timeoutMs, maxOutputBytes } = cfg;
-  writeFileSync(path, JSON.stringify({ bots, timeoutMs, maxOutputBytes }, null, 2) + "\n");
+  writeFileSync(path, JSON.stringify({ bots, timeoutMs, maxOutputBytes }, null, 2) + "\n", { mode: 0o600 });
   return path;
 }
 
@@ -90,6 +92,11 @@ export function botFromInput(input, existing = {}) {
     ? (input.fallbacks ?? existing.fallbacks).filter((e) => getEngine(e)) : [];
   bot.skills = Array.isArray(input.skills ?? existing.skills)
     ? (input.skills ?? existing.skills).map(String) : [];
+  const visibility = String(input.visibility ?? existing.visibility ?? "shared").trim();
+  if (!["shared", "private"].includes(visibility)) {
+    throw new Error(`Bot visibility must be "shared" or "private", got: ${visibility}`);
+  }
+  bot.visibility = visibility;
   const model = String(input.model ?? existing.model ?? "").trim();
   if (model) bot.model = model; else delete bot.model;
   const engine = getEngine(bot.engine);

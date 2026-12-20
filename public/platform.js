@@ -11,7 +11,7 @@ async function gated(path, payload){
   if(r.approvalRequired){
     if(!confirm(`Approve this action?\n\n${r.approval.action}`)) throw new Error("Cancelled");
     await PJ(`/api/approvals/${r.approval.id}/decide`,{method:"POST",body:JSON.stringify({decision:"approved"})});
-    r = await PJ(path,{method:"POST",body:JSON.stringify({...payload,approved:true})});
+    r = await PJ(path,{method:"POST",body:JSON.stringify({...payload,approvalId:r.approval.id})});
   }
   return r;
 }
@@ -259,3 +259,186 @@ async function maybeOnboarding(){
 }
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 setTimeout(maybeOnboarding,1500);
+
+/* marketplace + team (labels via i18n.js when present) */
+const TI = (key, fallback) => window.AllBotI18n?.t(key, fallback) ?? fallback;
+
+/* marketplace: curated skills (GitHub) + built-in connectors, one-click install */
+F("#marketplaceBtn").onclick = async () => {
+  const body = openFeature(TI("marketplaceTitle", "🛍️ Marketplace"),
+    `<p class="muted">Curated catalog. Skills install from their public GitHub repo
+     (scripts inside a skill are never run automatically; enabling still asks approval).
+     Connectors are marked enabled here — credentials are entered in 🔌 Connectors.</p>
+     <div class="inline-form wrap">
+       <input id="mktQ" placeholder="${escF(TI("searchMarketplace", "Search skills & connectors…"))}" style="flex:3">
+       <select id="mktType">
+         <option value="all">${escF(TI("all", "All"))}</option>
+         <option value="skill">Skills</option>
+         <option value="connector">Connectors</option>
+       </select>
+       <button id="mktSearch" class="primary-btn">🔍</button>
+     </div>
+     <div id="mktOut"></div><div id="mktList"><p class="muted">Loading…</p></div>`);
+  const out = body.querySelector("#mktOut");
+  const listBox = body.querySelector("#mktList");
+  const statusOf = (e) => e.type === "skill"
+    ? (e.installed ? TI("installed", "✅ Installed") : "")
+    : (e.connected ? TI("connected", "✅ Connected") : e.enabled ? TI("enabled", "✅ Enabled") : "");
+  async function load() {
+    const q = encodeURIComponent(body.querySelector("#mktQ").value.trim());
+    const type = body.querySelector("#mktType").value;
+    const { items } = await PJ(`/api/marketplace?q=${q}&type=${type}`);
+    listBox.innerHTML = items.length ? items.map((e) => row(
+      `${e.icon || "🧩"} ${e.name}`,
+      `${e.type} · ${e.category}${e.curated ? ` · ${TI("curated", "curated")}` : ""}` +
+      `${e.repo ? ` · ${e.repo}${e.subfolder ? "/" + e.subfolder : ""}` : ""} — ${e.description || ""}` +
+      `${statusOf(e) ? ` · ${statusOf(e)}` : ""}`,
+      `${e.homepage ? `<a class="ghost-btn" href="${escF(e.homepage)}" target="_blank" rel="noopener">GitHub</a> ` : ""}` +
+      `<button class="primary-btn" data-mkt-install="${e.id}">${escF(TI("install", "Install"))}</button>`
+    )).join("") : `<p class="muted">No matches.</p>`;
+    listBox.querySelectorAll("[data-mkt-install]").forEach((b) =>
+      b.onclick = () => install(b.dataset.mktInstall, b));
+  }
+  async function install(id, btn, selected) {
+    btn.disabled = true;
+    out.innerHTML = `<p class="muted">⏳ Installing…</p>`;
+    try {
+      const r = await PJ(`/api/marketplace/${id}/install`,
+        { method: "POST", body: JSON.stringify(selected ? { selected } : {}) });
+      if (r.needsSelection) {
+        out.innerHTML = `<p class="muted">${escF(r.nextStep || "")}</p>` +
+          r.candidates.map((c) => `<label class="check">
+            <input type="checkbox" data-mkt-candidate="${escF(c.path)}" checked>
+            <strong>${escF(c.icon || "🎒")} ${escF(c.name)}</strong>
+            <code>${escF(c.path || "(repo root)")}</code> ${escF(c.description || "")}
+            ${c.requiresApproval ? `⚠️ scripts: ${escF((c.scripts || []).join(", "))}` : ""}</label>`).join("") +
+          `<button id="mktInstallSelected" class="primary-btn">${escF(TI("install", "Install"))} selected</button>`;
+        out.querySelector("#mktInstallSelected").onclick = (ev) => {
+          const picked = [...out.querySelectorAll("[data-mkt-candidate]:checked")]
+            .map((x) => x.dataset.mktCandidate);
+          if (!picked.length) { out.innerHTML = `<p class="error-text">Pick at least one skill.</p>`; return; }
+          install(id, ev.target, picked);
+        };
+        return;
+      }
+      const names = (r.installed || []).map((s) => s.name).join(", ");
+      out.innerHTML = `<p>✅ ${escF(names || r.connectorId || id)} — ${escF(r.nextStep || "")}</p>` +
+        (r.instructions ? `<p class="muted">${escF(r.instructions)}</p>` : "") +
+        (r.type === "connector"
+          ? `<button id="mktOpenConnectors" class="ghost-btn">🔌 Connectors</button>`
+          : `<button id="mktOpenSkills" class="ghost-btn">🎒 Skills</button>`);
+      const oc = out.querySelector("#mktOpenConnectors");
+      if (oc) oc.onclick = () => F("#connectorsBtn").click();
+      const os = out.querySelector("#mktOpenSkills");
+      if (os) os.onclick = () => F("#skillsBtn").click();
+      logActivity(`Marketplace: installed ${names || r.connectorId || id}`);
+      await load();
+    } catch (e) {
+      out.innerHTML = `<p class="error-text">${escF(e.message)}</p>`;
+    } finally { btn.disabled = false; }
+  }
+  body.querySelector("#mktSearch").onclick = load;
+  body.querySelector("#mktQ").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
+  body.querySelector("#mktType").onchange = load;
+  await load();
+};
+
+/* team: members, invites (token shown once), roles, bot visibility */
+async function openTeam(prefillToken = "") {
+  const [team, botList] = await Promise.all([PJ("/api/team"), PJ("/api/bots").catch(() => [])]);
+  const manager = team.role === "owner" || team.role === "admin";
+  const roleOptions = (sel) => team.roles.map((r) =>
+    `<option value="${r}" ${r === sel ? "selected" : ""}>${r}</option>`).join("");
+  const body = openFeature(TI("teamTitle", "👥 Team"),
+    `<p class="muted">Your role: <strong>${escF(team.role)}</strong>${team.email ? ` · ${escF(team.email)}` : " · local mode (owner)"}.
+     Owner/admin manage the team and private bots; members chat with shared bots; viewers are read-only.</p>
+     <h4>${escF(TI("members", "Members"))}</h4>` +
+    (team.members.length ? team.members.map((m) => row(m.email, `${m.role} · joined ${new Date(m.joinedAt).toLocaleDateString()}`,
+      manager ? `<select data-member-role="${m.id}">${roleOptions(m.role)}</select>
+        <button class="ghost-btn" data-member-remove="${m.id}">Remove</button>` : "")).join("")
+      : `<p class="muted">No members yet — invite someone below.</p>`) +
+    (manager ? `<h4>${escF(TI("invite", "Invite"))}</h4>
+     <div class="inline-form wrap">
+       <input id="teamInviteEmail" type="email" placeholder="teammate@example.com" style="flex:2">
+       <select id="teamInviteRole">${roleOptions("member")}</select>
+       <button id="teamInviteBtn" class="primary-btn">${escF(TI("invite", "Invite"))}</button>
+     </div>
+     <div id="teamInviteOut"></div>
+     <h4>${escF(TI("pendingInvites", "Pending invites"))}</h4>` +
+      (team.invites.length ? team.invites.map((i) => row(i.email,
+        `${i.role} · expires ${new Date(i.expiresAt).toLocaleDateString()}`,
+        `<button class="ghost-btn" data-invite-revoke="${i.id}">Revoke</button>`)).join("")
+        : `<p class="muted">None.</p>`) : "") +
+    `<h4>${escF(TI("acceptInvite", "Accept invite"))}</h4>
+     <div class="inline-form wrap">
+       <input id="teamAcceptToken" placeholder="Invite token" style="flex:2" value="${escF(prefillToken)}">
+       <button id="teamAcceptBtn" class="primary-btn">${escF(TI("acceptInvite", "Accept invite"))}</button>
+     </div>
+     <div id="teamAcceptOut"></div>` +
+    (manager ? `<h4>${escF(TI("botVisibility", "Bot visibility"))}</h4>` +
+      botList.map((b) => row(`${b.emoji || "🤖"} ${b.name}`, b.visibility || "shared",
+        `<select data-bot-visibility="${b.id}">
+           <option value="shared" ${(b.visibility || "shared") === "shared" ? "selected" : ""}>shared</option>
+           <option value="private" ${b.visibility === "private" ? "selected" : ""}>private</option>
+         </select>`)).join("") : ""));
+  const fail = (box) => (e) => { box.innerHTML = `<p class="error-text">${escF(e.message)}</p>`; };
+  body.querySelectorAll("[data-member-role]").forEach((sel) => sel.onchange = async () => {
+    try {
+      await PJ(`/api/team/members/${sel.dataset.memberRole}`,
+        { method: "PATCH", body: JSON.stringify({ role: sel.value }) });
+      openTeam();
+    } catch (e) { alert(e.message); openTeam(); }
+  });
+  body.querySelectorAll("[data-member-remove]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Remove this member?")) return;
+    try { await PJ(`/api/team/members/${b.dataset.memberRemove}`, { method: "DELETE" }); openTeam(); }
+    catch (e) { alert(e.message); }
+  });
+  body.querySelectorAll("[data-invite-revoke]").forEach((b) => b.onclick = async () => {
+    try { await PJ(`/api/team/invites/${b.dataset.inviteRevoke}`, { method: "DELETE" }); openTeam(); }
+    catch (e) { alert(e.message); }
+  });
+  const inviteBtn = body.querySelector("#teamInviteBtn");
+  if (inviteBtn) inviteBtn.onclick = async () => {
+    const out = body.querySelector("#teamInviteOut");
+    try {
+      const r = await PJ("/api/team/invites", { method: "POST", body: JSON.stringify({
+        email: body.querySelector("#teamInviteEmail").value.trim(),
+        role: body.querySelector("#teamInviteRole").value }) });
+      const link = location.origin + r.acceptPath;
+      out.innerHTML = `<p>✅ Invite for <strong>${escF(r.invite.email)}</strong> (${escF(r.invite.role)}).
+        Share this link — shown only once, expires in 7 days. They must sign in with that email:</p>
+        <div class="inline-form"><input readonly value="${escF(link)}" style="flex:3">
+        <button id="teamInviteCopy" class="ghost-btn">Copy</button></div>
+        <p class="muted">${escF(r.note || "")}</p>`;
+      out.querySelector("#teamInviteCopy").onclick = () =>
+        navigator.clipboard?.writeText(link);
+      logActivity(`Team invite created for ${r.invite.email}`);
+    } catch (e) { fail(out)(e); }
+  };
+  body.querySelector("#teamAcceptBtn").onclick = async () => {
+    const out = body.querySelector("#teamAcceptOut");
+    try {
+      const r = await PJ("/api/team/accept", { method: "POST", body: JSON.stringify({
+        token: body.querySelector("#teamAcceptToken").value.trim() }) });
+      out.innerHTML = `<p>✅ Joined as <strong>${escF(r.role)}</strong>. Reloading bots…</p>`;
+      bots = await PJ("/api/bots").catch(() => bots);
+      history.replaceState(null, "", location.pathname);
+      setTimeout(() => openTeam(), 600);
+    } catch (e) { fail(out)(e); }
+  };
+  body.querySelectorAll("[data-bot-visibility]").forEach((sel) => sel.onchange = async () => {
+    const bot = botList.find((b) => b.id === sel.dataset.botVisibility);
+    try {
+      await PJ(`/api/bots/${bot.id}`, { method: "PATCH",
+        body: JSON.stringify({ ...bot, visibility: sel.value }) });
+      bots = await PJ("/api/bots");
+      logActivity(`${bot.name} is now ${sel.value}`);
+      openTeam();
+    } catch (e) { alert(e.message); openTeam(); }
+  });
+}
+F("#teamBtn").onclick = () => openTeam().catch((e) => alert(e.message));
+/* Invite link (/?invite=TOKEN): open Team with the token prefilled. */
+const inviteParam = new URLSearchParams(location.search).get("invite");
+if (inviteParam) setTimeout(() => openTeam(inviteParam).catch(() => {}), 800);

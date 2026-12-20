@@ -12,13 +12,21 @@ export function createStore(options = {}) {
   let data = { memory: [], schedules: [], notifications: [], groups: [],
     approvals: [], usage: [], devices: [], connectors: {}, audit: [], pushSubs: [],
     onboarding: { done: false, step: 0 }, fallbackLog: [],
+    team: { members: [], invites: [] },
+    marketplace: { enabledConnectors: [] },
     settings: { autoPickEngine: false, quotas: {} } };
   if (existsSync(file)) {
     try { data = { ...data, ...JSON.parse(readFileSync(file, "utf8")) }; } catch {}
   }
+  // Normalize nested shapes so older store files gain new fields.
+  data.team = { members: [], invites: [], ...(data.team || {}) };
+  data.team.members ||= []; data.team.invites ||= [];
+  data.marketplace = { enabledConnectors: [], ...(data.marketplace || {}) };
+  data.marketplace.enabledConnectors ||= [];
+  data.connectors ||= {}; data.settings ||= { autoPickEngine: false, quotas: {} };
   const save = () => {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(data, null, 2));
+    writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 });
   };
   return { data, save, dir, file };
 }

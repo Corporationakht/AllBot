@@ -13,6 +13,10 @@ import { publicConnectors, connectorDef, runConnector, googleAuthUrl, googleExch
   browseUrl, submitForm, SAFE_COMMANDS, runComputer, loadSkills, skillPrompt,
   exportBackup, importBackup, runWithFallback, vapidConfig, sendWebPush, checkUpdate } from "./platform.mjs";
 import { installGitHubSkills, removeInstalledSkill, updateInstalledSkill } from "./skill-install.mjs";
+import { SECURITY_HEADERS } from "./security.mjs";
+import { searchMarketplace, annotateMarketplace, marketplaceEntry, enableConnector } from "./marketplace.mjs";
+import { roleForUser, isManager, canSeeBot, publicTeam, ensureSelfMember,
+  createInvite, acceptInvite, revokeInvite, updateMemberRole, removeMember } from "./team.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
@@ -89,18 +93,56 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
     try {
       const url = new URL(req.url, "http://localhost");
       const send = (code, body, type = "application/json") => {
-        res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
+        res.writeHead(code, { "content-type": type, "cache-control": "no-store", ...SECURITY_HEADERS });
         res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
       };
       if (url.pathname === "/api/health") return send(200, { ok: true, bots: config.bots.length });
       if (url.pathname === "/api/config") return send(200, { auth: publicAuthConfig(auth) });
+      // CSRF / DNS-rebinding guard: mutations must be JSON and same-origin.
+      if (url.pathname.startsWith("/api/") && req.method !== "GET") {
+        const host = String(req.headers.host || "").toLowerCase();
+        const allowedHosts = String((options.env || process.env).ALLBOT_ALLOWED_HOSTS || "")
+          .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+        const hostName = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+        const localHost = ["localhost", "127.0.0.1", "::1"].includes(hostName);
+        if (!localHost && !allowedHosts.includes(host) && !allowedHosts.includes(hostName)) {
+          return send(403, { error: "Host not allowed. Set ALLBOT_ALLOWED_HOSTS for your domain." });
+        }
+        const origin = req.headers.origin;
+        if (origin) {
+          let originHost = "";
+          try { originHost = new URL(origin).host.toLowerCase(); } catch { /* reject below */ }
+          if (originHost !== host && !allowedHosts.includes(originHost)) {
+            return send(403, { error: "Cross-origin request blocked" });
+          }
+        }
+        const ct = String(req.headers["content-type"] || "");
+        if (req.headers["content-length"] !== "0" && !ct.includes("application/json")) {
+          return send(415, { error: "Content-Type must be application/json" });
+        }
+      }
+      let user = { userId: "local", email: null };
+      let role = "owner";
       if (url.pathname.startsWith("/api/")) {
-        try { await authenticate(req); }
+        try { ({ user } = await authenticate(req)); }
         catch (e) {
           if (e instanceof AuthError) return send(e.status, { error: e.message });
           throw e;
         }
+        role = roleForUser(store, user, auth);
+        const acceptPath = url.pathname === "/api/team/accept" && req.method === "POST";
+        if (role === "none" && !acceptPath &&
+            !(url.pathname === "/api/team" && req.method === "GET")) {
+          return send(403, { error: "You are not on this AllBot team yet. Ask an owner/admin for an invite, then accept it in 👥 Team.", role });
+        }
+        // Viewers are read-only: no chat, no config, no mutations
+        // (except accepting an invite / presence heartbeat).
+        if (role === "viewer" && req.method !== "GET" && !acceptPath &&
+            url.pathname !== "/api/sync/heartbeat") {
+          return send(403, { error: "Viewer role is read-only", role });
+        }
       }
+      const visibleBots = () => config.bots.filter((b) => canSeeBot(role, b));
       const readJson = async (limit = 65536) => {
         let raw = "";
         for await (const chunk of req) {
@@ -109,14 +151,17 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         }
         return JSON.parse(raw || "{}");
       };
-      const publicBot = (b) => ({ ...b, engineName: getEngine(b.engine)?.name });
+      const publicBot = (b) => { const { env, args, ...rest } = b;
+        return { ...rest, engineName: getEngine(b.engine)?.name }; };
       const workspaceDir = (bot) => isAbsolute(bot.workspace) ? bot.workspace : join(ROOT, bot.workspace);
 
       // ---- bots ----
-      if (url.pathname === "/api/bots" && req.method === "GET") return send(200, config.bots.map(publicBot));
+      if (url.pathname === "/api/bots" && req.method === "GET") return send(200, visibleBots().map(publicBot));
       if (url.pathname === "/api/bots" && req.method === "POST") {
         try {
           const bot = botFromInput(await readJson());
+          // Only owner/admin may create private bots (members could not see them).
+          if (bot.visibility === "private" && !isManager(role)) bot.visibility = "shared";
           if (config.bots.some((b) => b.id === bot.id)) return send(409, { error: `A bot named "${bot.name}" already exists` });
           config.bots.push(bot); saveConfig(config, options);
           return send(201, publicBot(bot));
@@ -125,9 +170,14 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       const patch = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)$/);
       if (patch && req.method === "PATCH") {
         const i = config.bots.findIndex((b) => b.id === patch[1]);
-        if (i < 0) return send(404, { error: "bot not found" });
+        if (i < 0 || !canSeeBot(role, config.bots[i])) return send(404, { error: "bot not found" });
         try {
-          config.bots[i] = botFromInput(await readJson(), config.bots[i]);
+          const input = await readJson();
+          if (input.visibility !== undefined &&
+              input.visibility !== (config.bots[i].visibility || "shared") && !isManager(role)) {
+            return send(403, { error: "Only owner/admin can change bot visibility", role });
+          }
+          config.bots[i] = botFromInput(input, config.bots[i]);
           saveConfig(config, options);
           return send(200, publicBot(config.bots[i]));
         } catch (e) { return send(400, { error: e.message }); }
@@ -161,6 +211,8 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       if (url.pathname === "/api/schedules" && req.method === "POST") {
         const b = await readJson();
         if (!b.prompt?.trim()) return send(400, { error: "prompt is required" });
+        const schedBot = config.bots.find((x) => x.id === (b.botId || "chief"));
+        if (schedBot && !canSeeBot(role, schedBot)) return send(404, { error: "bot not found" });
         const s = { id: id("sch"), name: b.name || "Scheduled task",
           botId: b.botId || "chief", prompt: b.prompt.trim(),
           kind: ["daily", "weekly", "interval"].includes(b.kind) ? b.kind : "daily",
@@ -198,7 +250,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       const files = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/files(?:\/([^/]+))?$/);
       if (files) {
         const bot = config.bots.find((b) => b.id === files[1]);
-        if (!bot) return send(404, { error: "bot not found" });
+        if (!bot || !canSeeBot(role, bot)) return send(404, { error: "bot not found" });
         const dir = join(workspaceDir(bot), "uploads");
         if (req.method === "GET" && !files[2]) {
           await mkdir(dir, { recursive: true });
@@ -235,10 +287,17 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
 
       // ---- groups ----
-      if (url.pathname === "/api/groups" && req.method === "GET") return send(200, store.data.groups);
+      if (url.pathname === "/api/groups" && req.method === "GET") {
+        if (isManager(role)) return send(200, store.data.groups);
+        const vis = new Set(visibleBots().map((b) => b.id));
+        return send(200, store.data.groups
+          .map((g) => ({ ...g, botIds: g.botIds.filter((x) => vis.has(x)),
+            messages: (g.messages || []).filter((msg) => msg.from === "user" || vis.has(msg.from)) }))
+          .filter((g) => g.botIds.length));
+      }
       if (url.pathname === "/api/groups" && req.method === "POST") {
         const b = await readJson();
-        const botIds = (b.botIds || []).filter((x) => config.bots.some((bot) => bot.id === x));
+        const botIds = (b.botIds || []).filter((x) => visibleBots().some((bot) => bot.id === x));
         if (botIds.length < 2) return send(400, { error: "Pick at least 2 bots" });
         const g = { id: id("grp"), name: b.name || "Group chat", botIds, messages: [], at: now() };
         store.data.groups.push(g); store.save();
@@ -254,7 +313,8 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
         const line = (o) => res.write(JSON.stringify(o) + "\n");
         try {
-          const members = g.botIds.map((x) => config.bots.find((b) => b.id === x)).filter(Boolean);
+          const members = g.botIds.map((x) => visibleBots().find((b) => b.id === x)).filter(Boolean);
+          if (!members.length) { line({ type: "error", error: "No bots in this group are visible to your role" }); return res.end(); }
           const chief = members.find((b) => b.id === "chief") || members[0];
           line({ type: "moderator", text: `${chief.name} moderates: ${members.map((b) => b.name).join(", ")}` });
           for (const bot of members) {
@@ -284,7 +344,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
 
       // ---- search, sync, templates, usage ----
       if (url.pathname === "/api/search") {
-        return send(200, searchHistory(url.searchParams.get("q") || "", config.bots, options));
+        return send(200, searchHistory(url.searchParams.get("q") || "", visibleBots(), options));
       }
       if (url.pathname === "/api/sync" && req.method === "GET") {
         return send(200, { ok: true, serverTime: now(), authMode: auth.clerkEnabled ? "clerk" : "local",
@@ -324,10 +384,109 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
 
 
+      // ---- marketplace ----
+      if (url.pathname === "/api/marketplace" && req.method === "GET") {
+        const items = searchMarketplace({ q: url.searchParams.get("q") || "",
+          type: url.searchParams.get("type") || "" });
+        return send(200, { items: annotateMarketplace(items, store, refreshSkills()), role });
+      }
+      const mkt = url.pathname.match(/^\/api\/marketplace\/([a-z0-9-]+)\/install$/);
+      if (mkt && req.method === "POST") {
+        const entry = marketplaceEntry(mkt[1]);
+        if (!entry) return send(404, { error: "marketplace item not found" });
+        const b = await readJson().catch(() => ({}));
+        if (entry.type === "connector") {
+          const result = enableConnector(store, entry);
+          store.save(); audit("marketplace-connector-enable", entry.connectorId);
+          return send(200, result);
+        }
+        try {
+          const result = await installGitHubSkills(
+            { source: entry.repo, subfolder: entry.subfolder || undefined,
+              branch: entry.branch || undefined,
+              selected: Array.isArray(b.selected) && b.selected.length ? b.selected : undefined },
+            { ...options, fetchImpl: options.fetchImpl || fetch });
+          refreshSkills();
+          audit("marketplace-skill-install", `${entry.id} (${entry.repo})`);
+          return send(200, { ok: !result.needsSelection, type: "skill", id: entry.id,
+            ...result,
+            nextStep: result.needsSelection
+              ? "This repo contains several skills — pick which to install."
+              : "Installed. Enable it per bot in 🎒 Skills." });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+
+      // ---- team ----
+      if (url.pathname === "/api/team" && req.method === "GET") {
+        return send(200, publicTeam(store, role, user));
+      }
+      if (url.pathname === "/api/team/invites" && req.method === "GET") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can view invites", role });
+        return send(200, publicTeam(store, role, user).invites);
+      }
+      if (url.pathname === "/api/team/invites" && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can invite members", role });
+        const b = await readJson();
+        if (role === "admin" && b.role === "owner") {
+          return send(403, { error: "Admins cannot invite owners", role });
+        }
+        try {
+          ensureSelfMember(store, user, role);
+          const { invite, token } = createInvite(store,
+            { email: b.email, role: b.role || "member", invitedBy: user.email || user.userId });
+          store.save(); audit("team-invite", `${invite.email} as ${invite.role}`);
+          // Token is shown once; only its hash is stored. AllBot sends no
+          // email itself — share the accept link with the invitee.
+          return send(201, { invite, token, acceptPath: `/?invite=${token}`,
+            note: "Share this link/token with the invitee; it is shown only once and expires in 7 days. They must sign in with the invited email." });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const invDel = url.pathname.match(/^\/api\/team\/invites\/([\w-]+)$/);
+      if (invDel && req.method === "DELETE") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can revoke invites", role });
+        try {
+          const invite = revokeInvite(store, invDel[1]);
+          store.save(); audit("team-invite-revoke", invite.email);
+          return send(200, { ok: true, invite });
+        } catch (e) { return send(404, { error: e.message }); }
+      }
+      if (url.pathname === "/api/team/accept" && req.method === "POST") {
+        const b = await readJson();
+        try {
+          const result = acceptInvite(store,
+            { token: b.token, email: user.email, userId: user.userId });
+          store.save(); audit("team-accept", `${result.member.email} as ${result.role}`);
+          return send(200, { ok: true, ...result });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const memberRoute = url.pathname.match(/^\/api\/team\/members\/([\w-]+)$/);
+      if (memberRoute && (req.method === "PATCH" || req.method === "DELETE")) {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can manage members", role });
+        try {
+          ensureSelfMember(store, user, role);
+          const result = req.method === "PATCH"
+            ? updateMemberRole(store, memberRoute[1], (await readJson()).role, role)
+            : removeMember(store, memberRoute[1], role);
+          store.save(); audit("team-member", `${req.method} ${memberRoute[1]}`);
+          return send(200, req.method === "PATCH" ? { ok: true, member: result } : result);
+        } catch (e) {
+          return send(/not found/.test(e.message) ? 404 : 400, { error: e.message });
+        }
+      }
+
       // ---- connectors, browser, computer, skills, backup, push, onboarding, release ----
-      const approveGate = (kind, detail, approved) => {
-        if (approved) { audit(kind, detail); return null; }
-        const a = { id: id("apr"), botId: "chief", action: `${kind}: ${detail}`, status: "pending", at: now() };
+      // Approvals are bound to the exact action, single-use, 10-minute expiry.
+      // A bare approved:true in the same request NEVER approves itself.
+      const approveGate = (kind, detail, approvalId) => {
+        const action = `${kind}: ${detail}`;
+        if (approvalId) {
+          const a = store.data.approvals.find((x) => x.id === approvalId);
+          const fresh = a && Date.now() - new Date(a.decidedAt || a.at).getTime() < 10 * 60000;
+          if (a && a.status === "approved" && a.action === action && !a.usedAt && fresh) {
+            a.usedAt = now(); store.save(); audit(kind, detail); return null;
+          }
+        }
+        const a = { id: id("apr"), botId: "chief", action, status: "pending", at: now() };
         store.data.approvals.unshift(a); store.save();
         notify("Approval needed", a.action, "chief");
         return a;
@@ -371,7 +530,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           const b = await readJson();
           if (def.sensitive.includes(b.action)) {
             const a = approveGate(`connector:${def.id}:${b.action}`,
-              JSON.stringify(b.params || {}).slice(0, 200), b.approved);
+              JSON.stringify(b.params || {}).slice(0, 200), b.approvalId);
             if (a) return send(202, { approvalRequired: true, approval: a });
           }
           try {
@@ -389,7 +548,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
       if (url.pathname === "/api/browser/form" && req.method === "POST") {
         const b = await readJson();
-        const a = approveGate("browser-form", b.action, b.approved);
+        const a = approveGate("browser-form", b.action, b.approvalId);
         if (a) return send(202, { approvalRequired: true, approval: a });
         try { return send(200, await submitForm(b, options.fetchImpl || fetch)); }
         catch (e) { return send(400, { error: e.message }); }
@@ -398,14 +557,17 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         Object.entries(SAFE_COMMANDS).map(([name, d]) => ({ name, label: d.label })));
       if (url.pathname === "/api/computer/run" && req.method === "POST") {
         const b = await readJson();
-        const a = approveGate("computer", b.command, b.approved);
+        const a = approveGate("computer", b.command, b.approvalId);
         if (a) return send(202, { approvalRequired: true, approval: a });
         try {
           const bot = config.bots.find((x) => x.id === b.botId) || config.bots[0];
           return send(200, runComputer(b.command, { cwd: workspaceDir(bot), approved: true }));
         } catch (e) { return send(400, { error: e.message }); }
       }
-      if (url.pathname === "/api/audit") return send(200, store.data.audit);
+      if (url.pathname === "/api/audit") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can view the audit log", role });
+        return send(200, store.data.audit);
+      }
       if (url.pathname === "/api/skills" && req.method === "GET") return send(200,
         refreshSkills().map(({ prompt, ...rest }) => rest));
       const skillInstallStream = async (run) => {
@@ -443,7 +605,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       const skillBot = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/skills$/);
       if (skillBot && req.method === "POST") {
         const bot = config.bots.find((b) => b.id === skillBot[1]);
-        if (!bot) return send(404, { error: "bot not found" });
+        if (!bot || !canSeeBot(role, bot)) return send(404, { error: "bot not found" });
         const b = await readJson();
         refreshSkills();
         const wanted = (b.skills || []).filter((x) => skills.some((s) => s.id === x));
@@ -459,14 +621,20 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, publicBot(bot));
       }
       if (url.pathname === "/api/backup/export" && req.method === "GET") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can export backups", role });
         const histories = {};
         for (const b of config.bots) histories[b.id] = readHistory(b.id, options);
         return send(200, exportBackup({ config, store, histories }));
       }
       if (url.pathname === "/api/backup/import" && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can import backups", role });
         try {
           const data = importBackup(await readJson(5 * 1024 * 1024));
-          if (data.bots.length) { config.bots = data.bots; saveConfig(config, options); }
+          if (data.bots.length) {
+            config.bots = data.bots.map((b) => botFromInput(
+              { ...b, workspace: `data/workspaces/${String(b.name || "bot").toLowerCase().replace(/[^a-z0-9]+/g, "-")}` }));
+            saveConfig(config, options);
+          }
           store.data.memory = data.memory; store.data.schedules = data.schedules;
           store.data.groups = data.groups; store.data.settings = { ...store.data.settings, ...data.settings };
           store.save();
@@ -503,7 +671,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       const m = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/(messages|chat)$/);
       if (m) {
         const bot = config.bots.find((b) => b.id === m[1]);
-        if (!bot) return send(404, { error: "bot not found" });
+        if (!bot || !canSeeBot(role, bot)) return send(404, { error: "bot not found" });
         if (m[2] === "messages") return send(200, readHistory(bot.id, options));
         if (req.method !== "POST") return send(405, { error: "POST only" });
         const body = await readJson();
@@ -533,10 +701,13 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         }
         if (body.approvalId) {
           const a = store.data.approvals.find((x) => x.id === body.approvalId);
-          if (!a || a.status !== "approved") {
+          if (!a || a.status !== "approved" || a.usedAt || a.botId !== bot.id ||
+              a.action !== message ||
+              Date.now() - new Date(a.decidedAt || a.at).getTime() >= 10 * 60000) {
             line({ type: "error", error: "Action not approved." });
             return res.end();
           }
+          a.usedAt = now(); store.save();
         }
         const tool = message.match(/^\/(browse|computer|connector)\s+(.+)$/s);
         if (tool) {
@@ -547,14 +718,14 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
               const page = await browseUrl(tool[2].trim(), options.fetchImpl || fetch);
               out = `**${page.title || page.url}**\n\n${page.text.slice(0, 3000)}`;
             } else if (tool[1] === "computer") {
-              const a = approveGate("computer", tool[2].trim(), body.approved);
+              const a = approveGate("computer", tool[2].trim(), body.approvalId);
               if (a) { line({ type: "approval-required", approval: a }); return res.end(); }
               out = runComputer(tool[2].trim(), { cwd: workspaceDir(bot), approved: true }).output;
             } else {
               const [cid, action, ...rest] = tool[2].trim().split(/\s+/);
               const def = connectorDef(cid);
               if (def?.sensitive.includes(action)) {
-                const a = approveGate(`connector:${cid}:${action}`, rest.join(" "), body.approved);
+                const a = approveGate(`connector:${cid}:${action}`, rest.join(" "), body.approvalId);
                 if (a) { line({ type: "approval-required", approval: a }); return res.end(); }
               }
               const params = rest.length ? JSON.parse(rest.join(" ")) : {};
@@ -569,14 +740,14 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         const history = readHistory(bot.id, options);
         appendHistory(bot.id, { from: "user", text: message, attachments }, options);
         try {
-          const effective = bot.id === "chief" ? pickChiefBot(bot, config.bots, store) : bot;
+          const effective = bot.id === "chief" ? pickChiefBot(bot, visibleBots(), store) : bot;
           const run = (b, prompt, { delegated = false } = {}) => runTracked(b, prompt, {
             onChunk: delegated ? undefined : (t) => line({ type: "chunk", text: t }) });
           let text;
           const fullMessage = message + attachText + memoryPrompt();
           if (bot.id === "chief") {
             text = await runChiefTurn({
-              chief: effective, bots: config.bots, message: fullMessage, history, buildPrompt,
+              chief: effective, bots: visibleBots(), message: fullMessage, history, buildPrompt,
               emit: (evt) => {
                 if (evt.status === "started") appendHistory(evt.botId, { from: "user", text: `[Delegated by Chief] ${evt.task}` }, options);
                 line(evt);
@@ -607,7 +778,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         throw e;
       });
       if (!data) return send(404, { error: "not found" });
-      res.writeHead(200, { "content-type": MIME[extname(file)] || "text/plain", "cache-control": "no-store" });
+      res.writeHead(200, { "content-type": MIME[extname(file)] || "text/plain", "cache-control": "no-store", ...SECURITY_HEADERS });
       return res.end(data);
     } catch (e) {
       if (!res.headersSent) { res.writeHead(500, { "content-type": "application/json" }); }

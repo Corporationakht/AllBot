@@ -17,10 +17,10 @@
   <div class="login-card">
     <img class="login-logo" src="icons/icon-192.png" alt="AllBot logo" width="88" height="88">
     <h1>AllBot</h1>
-    <p class="login-tag">One app, every AI you own.<br>Sign in the friendly way to chat with your team.</p>
+    <p class="login-tag" data-i18n="loginTag">One app, every AI you own. Sign in the friendly way to chat with your team.</p>
     <div id="clerkSignIn"></div>
     <p id="loginError" class="error-text"></p>
-    <button id="loginLogout" class="ghost-btn" hidden>Sign out and use another account</button>
+    <button id="loginLogout" class="ghost-btn" hidden data-i18n="signOutOther">Sign out and use another account</button>
   </div>
 </section>
 
@@ -29,31 +29,33 @@
   <aside id="sidebar">
     <header class="side-head">
       <img class="brand-logo" src="icons/icon-64.png" alt="" width="38" height="38">
-      <div class="brand-text"><strong>AllBot</strong><small>One app, every AI you own</small></div>
+      <div class="brand-text"><strong>AllBot</strong><small data-i18n="tagline">One app, every AI you own</small></div>
       <button id="theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
     </header>
     <div id="authWarning" class="auth-warning" hidden></div>
     <div class="side-tools">
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.5l4.7 4.7 1.4-1.4-4.7-4.7A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/></svg>
-        <input id="search" type="search" placeholder="Search bots  (Ctrl+K)" autocomplete="off">
+        <input id="search" type="search" placeholder="Search bots  (Ctrl+K)" data-i18n-placeholder="searchBots" autocomplete="off">
       </label>
     </div>
-    <div class="side-label">Your AI team</div>
+    <div class="side-label" data-i18n="yourTeam">Your AI team</div>
     <nav id="bots" aria-label="Bots"></nav>
-    <button id="newBot" class="custom-bot" title="Create your own bot">＋ Custom bot</button>
+    <button id="newBot" class="custom-bot" title="Create your own bot" data-i18n="customBot">＋ Custom bot</button>
     <div class="feature-grid">
-      <button id="templatesBtn" class="ghost-btn">🧩 Templates</button>
-      <button id="groupsBtn" class="ghost-btn">👥 Group chat</button>
-      <button id="historySearchBtn" class="ghost-btn">🔍 Search history</button>
-      <button id="memoryBtn" class="ghost-btn">🧠 Memory</button>
-      <button id="schedulesBtn" class="ghost-btn">⏰ Schedules</button>
-      <button id="approvalsBtn" class="ghost-btn">✅ Approvals <span id="approvalCount"></span></button>
-      <button id="connectorsBtn" class="ghost-btn">🔌 Connectors</button>
-      <button id="browserBtn" class="ghost-btn">🌐 Browser</button>
-      <button id="computerBtn" class="ghost-btn">🖥️ Computer</button>
-      <button id="skillsBtn" class="ghost-btn">🎒 Skills</button>
-      <button id="backupBtn" class="ghost-btn">💾 Backup &amp; push</button>
+      <button id="templatesBtn" class="ghost-btn" data-i18n="templates">🧩 Templates</button>
+      <button id="groupsBtn" class="ghost-btn" data-i18n="groupChat">👥 Group chat</button>
+      <button id="historySearchBtn" class="ghost-btn" data-i18n="searchHistory">🔍 Search history</button>
+      <button id="memoryBtn" class="ghost-btn" data-i18n="memory">🧠 Memory</button>
+      <button id="schedulesBtn" class="ghost-btn" data-i18n="schedules">⏰ Schedules</button>
+      <button id="approvalsBtn" class="ghost-btn"><span data-i18n="approvals">✅ Approvals</span> <span id="approvalCount"></span></button>
+      <button id="connectorsBtn" class="ghost-btn" data-i18n="connectors">🔌 Connectors</button>
+      <button id="browserBtn" class="ghost-btn" data-i18n="browser">🌐 Browser</button>
+      <button id="computerBtn" class="ghost-btn" data-i18n="computer">🖥️ Computer</button>
+      <button id="skillsBtn" class="ghost-btn" data-i18n="skills">🎒 Skills</button>
+      <button id="backupBtn" class="ghost-btn" data-i18n="backupPush">💾 Backup &amp; push</button>
+      <button id="marketplaceBtn" class="ghost-btn" data-i18n="marketplace">🛍️ Marketplace</button>
+      <button id="teamBtn" class="ghost-btn" data-i18n="team">👥 Team</button>
     </div>
     <footer class="side-foot">
       <div id="userBar" hidden>
@@ -61,8 +63,17 @@
         <span><strong id="userName"></strong><small id="userEmail"></small></span>
         <button id="logoutBtn" class="icon-btn" title="Sign out" aria-label="Sign out">⎋</button>
       </div>
-      <button id="enginesBtn" class="ghost-btn wide">🔑 AI accounts &amp; CLI status</button>
-      <button id="shortcutsBtn" class="ghost-btn wide subtle">⌨️ Keyboard shortcuts</button>
+      <button id="enginesBtn" class="ghost-btn wide" data-i18n="aiAccountsBtn">🔑 AI accounts &amp; CLI status</button>
+      <button id="shortcutsBtn" class="ghost-btn wide subtle" data-i18n="shortcuts">⌨️ Keyboard shortcuts</button>
+      <label class="ghost-btn wide" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+        <span data-i18n="language">Language</span>
+        <select id="languageSelect" aria-label="Language">
+          <option value="en">English</option>
+          <option value="id">Bahasa Indonesia</option>
+          <option value="es">Español</option>
+          <option value="ja">日本語</option>
+        </select>
+      </label>
     </footer>
   </aside>
 
@@ -82,7 +93,7 @@
     <div id="suggestions" hidden></div>
     <form id="composer">
       <div class="composer-box">
-        <textarea id="input" rows="1" placeholder="Message your bot…" autocomplete="off"></textarea>
+        <textarea id="input" rows="1" placeholder="Message your bot…" data-i18n-placeholder="messagePlaceholder" autocomplete="off"></textarea>
         <div class="composer-row">
           <label class="picker" title="Bot / engine">
             <img id="pickerIcon" class="picker-icon" src="bots/chief.png" alt="">
@@ -93,7 +104,7 @@
           <button id="micBtn" type="button" class="icon-btn" title="Voice input">🎤</button>
           <button id="speakBtn" type="button" class="icon-btn" title="Speak replies">🔊</button>
           <span id="attachInfo" class="composer-hint"></span>
-          <span class="composer-hint">Enter to send</span>
+          <span class="composer-hint" data-i18n="enterToSend">Enter to send</span>
           <button id="send" type="submit" title="Send" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6.8l-5.6 5.6L5 11l7-7 7 7-1.4 1.4L12 6.8V19h0z" transform="rotate(90 12 12)"/></svg>
           </button>
@@ -105,26 +116,26 @@
   <!-- ===== Right: accounts / workspace / tasks ===== -->
   <aside id="panel">
     <section class="panel-card">
-      <h3>🔑 AI accounts</h3>
-      <p class="panel-sub">Official CLIs sign in and run locally on this device. AllBot is only the bridge.</p>
-      <div id="enginesList" class="engines"><p class="muted">Checking engines…</p></div>
-      <button id="refreshEngines" class="ghost-btn wide">↻ Refresh status</button>
+      <h3 data-i18n="aiAccounts">🔑 AI accounts</h3>
+      <p class="panel-sub" data-i18n="aiAccountsSub">Official CLIs sign in and run locally on this device. AllBot is only the bridge.</p>
+      <div id="enginesList" class="engines"><p class="muted" data-i18n="checkingEngines">Checking engines…</p></div>
+      <button id="refreshEngines" class="ghost-btn wide" data-i18n="refreshStatus">↻ Refresh status</button>
     </section>
     <section class="panel-card">
-      <h3>📁 Workspace</h3>
-      <div id="workspaceInfo" class="kv"><p class="muted">Pick a bot to see its folder.</p></div>
+      <h3 data-i18n="workspace">📁 Workspace</h3>
+      <div id="workspaceInfo" class="kv"><p class="muted" data-i18n="workspaceHint">Pick a bot to see its folder.</p></div>
     </section>
     <section class="panel-card grow">
-      <h3>⚡ Activity</h3>
-      <ul id="activity" class="activity"><li class="muted">No tasks yet this session.</li></ul>
+      <h3 data-i18n="activity">⚡ Activity</h3>
+      <ul id="activity" class="activity"><li class="muted" data-i18n="noTasks">No tasks yet this session.</li></ul>
     </section>
-    <section class="panel-card"><h3>🔔 Notifications</h3><div id="notifications"><p class="muted">No notifications.</p></div>
-      <button id="notifRead" class="ghost-btn wide">Mark all read</button></section>
-    <section class="panel-card"><h3>📊 Usage &amp; quota</h3><div id="usageInfo"><p class="muted">Loading…</p></div>
-      <label class="check"><input id="autoPick" type="checkbox"> Chief auto-picks a freer engine over quota</label></section>
-    <section class="panel-card"><h3>🔄 Sync</h3><div id="syncInfo"><p class="muted">Loading…</p></div></section>
-    <section class="panel-card"><h3>📎 Bot files</h3><div id="botFiles"><p class="muted">No files yet.</p></div></section>
-    <button id="terminalBtn" class="ghost-btn wide subtle">&gt;_ Terminal (advanced)</button>
+    <section class="panel-card"><h3 data-i18n="notifications">🔔 Notifications</h3><div id="notifications"><p class="muted" data-i18n="noNotifications">No notifications.</p></div>
+      <button id="notifRead" class="ghost-btn wide" data-i18n="markAllRead">Mark all read</button></section>
+    <section class="panel-card"><h3 data-i18n="usageQuota">📊 Usage &amp; quota</h3><div id="usageInfo"><p class="muted" data-i18n="loading">Loading…</p></div>
+      <label class="check"><input id="autoPick" type="checkbox"> <span data-i18n="autoPick">Chief auto-picks a freer engine over quota</span></label></section>
+    <section class="panel-card"><h3 data-i18n="sync">🔄 Sync</h3><div id="syncInfo"><p class="muted" data-i18n="loading">Loading…</p></div></section>
+    <section class="panel-card"><h3 data-i18n="botFiles">📎 Bot files</h3><div id="botFiles"><p class="muted" data-i18n="noFiles">No files yet.</p></div></section>
+    <button id="terminalBtn" class="ghost-btn wide subtle" data-i18n="terminal">&gt;_ Terminal (advanced)</button>
   </aside>
 </div>
 
@@ -132,15 +143,15 @@
   <h3>AI accounts &amp; CLI status</h3>
   <p class="muted">Sign-in happens in each provider's official CLI, locally on your device — friendly Google / email login, no terminal typing needed.</p>
   <div id="enginesDialogList" class="engines"></div>
-  <form method="dialog"><button class="primary-btn">Close</button></form>
+  <form method="dialog"><button class="primary-btn" data-i18n="close">Close</button></form>
 </dialog>
 
 <dialog id="botFormDialog" class="sheet">
   <h3 id="botFormTitle">＋ Custom bot</h3>
-  <p class="muted" id="botFormHint">Create your own bot. Chief can delegate matching tasks to it. Saved on this device.</p>
+  <p class="muted" id="botFormHint" data-i18n="botFormHint">Create your own bot. Chief can delegate matching tasks to it. Saved on this device.</p>
   <form id="botForm" class="bot-form">
-    <label>Name <input id="bfName" required maxlength="40" placeholder="e.g. Writer"></label>
-    <label>Bot icon <select id="bfIcon">
+    <label><span data-i18n="name">Name</span> <input id="bfName" required maxlength="40" placeholder="e.g. Writer"></label>
+    <label><span data-i18n="botIcon">Bot icon</span> <select id="bfIcon">
       <option value="bots/chief.png">Chief</option>
       <option value="bots/research.png">Research</option>
       <option value="bots/konten.png">Konten</option>
@@ -150,17 +161,17 @@
       <option value="bots/data.png">Data</option>
       <option value="bots/custom.png" selected>Custom</option>
     </select></label>
-    <label>Emoji (fallback) <input id="bfEmoji" maxlength="4" placeholder="✨"></label>
-    <label>Task / instructions
+    <label><span data-i18n="emojiFallback">Emoji (fallback)</span> <input id="bfEmoji" maxlength="4" placeholder="✨"></label>
+    <label><span data-i18n="taskInstructions">Task / instructions</span>
       <textarea id="bfRole" rows="3" placeholder="You write and edit articles…"></textarea></label>
-    <label>Engine / CLI <select id="bfEngine"></select></label>
-    <label>Model <input id="bfModel" placeholder="optional — engine default"></label>
-    <label>Workspace folder <input id="bfWorkspace" placeholder="data/workspaces/my-bot"></label>
-    <label>Fallback engines (comma ids) <input id="bfFallbacks" placeholder="codex, antigravity"></label>
+    <label><span data-i18n="engineCli">Engine / CLI</span> <select id="bfEngine"></select></label>
+    <label><span data-i18n="model">Model</span> <input id="bfModel" placeholder="optional — engine default"></label>
+    <label><span data-i18n="workspaceFolder">Workspace folder</span> <input id="bfWorkspace" placeholder="data/workspaces/my-bot"></label>
+    <label><span data-i18n="fallbackEngines">Fallback engines (comma ids)</span> <input id="bfFallbacks" placeholder="codex, antigravity"></label>
     <p id="botFormError" class="error-text"></p>
     <div class="dialog-row">
-      <button type="button" id="botFormCancel" class="ghost-btn">Cancel</button>
-      <button type="submit" id="botFormSave" class="primary-btn">Save bot</button>
+      <button type="button" id="botFormCancel" class="ghost-btn" data-i18n="cancel">Cancel</button>
+      <button type="submit" id="botFormSave" class="primary-btn" data-i18n="saveBot">Save bot</button>
     </div>
   </form>
 </dialog>
@@ -175,17 +186,17 @@
     <tr><td><kbd>Ctrl/⌘ /</kbd></td><td>This list</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Back / close panel</td></tr>
   </table>
-  <form method="dialog"><button class="primary-btn">Close</button></form>
+  <form method="dialog"><button class="primary-btn" data-i18n="close">Close</button></form>
 </dialog>
 
 <dialog id="terminalDialog" class="sheet">
   <h3>Terminal (advanced)</h3>
   <p class="muted">You never need the terminal to sign in or chat — AllBot runs each provider's official CLI behind the scenes on this device. For manual checks, open a terminal here and run e.g. <code>npm run check-engines</code>, <code>claude</code>, <code>codex login</code> or <code>gemini</code>.</p>
-  <form method="dialog"><button class="primary-btn">Close</button></form>
+  <form method="dialog"><button class="primary-btn" data-i18n="close">Close</button></form>
 </dialog>
 
 <dialog id="featureDialog" class="sheet wide-sheet"><h3 id="featureTitle"></h3><div id="featureBody"></div>
-  <form method="dialog"><button class="primary-btn">Close</button></form></dialog>
-<script src="app.js"></script><script src="features.js"></script><script src="platform.js"></script>
+  <form method="dialog"><button class="primary-btn" data-i18n="close">Close</button></form></dialog>
+<script src="i18n.js"></script><script src="app.js"></script><script src="features.js"></script><script src="platform.js"></script>
 </body>
 </html>

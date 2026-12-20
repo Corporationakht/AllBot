@@ -38,10 +38,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.5l4.7 4.7 1.4-1.4-4.7-4.7A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/></svg>
         <input id="search" type="search" placeholder="Search bots  (Ctrl+K)" autocomplete="off">
       </label>
-      <button id="newBot" class="new-bot" title="Add a bot">＋ New bot</button>
     </div>
     <div class="side-label">Your AI team</div>
     <nav id="bots" aria-label="Bots"></nav>
+    <button id="newBot" class="custom-bot" title="Create your own bot">＋ Custom bot</button>
     <footer class="side-foot">
       <div id="userBar" hidden>
         <img id="userAvatar" alt="">
@@ -60,6 +60,7 @@
       <div id="avatar" class="avatar">🤖</div>
       <div class="chat-title"><strong id="botName">AllBot</strong><small id="botEngine">Pick a bot to start</small></div>
       <span id="botStatus" class="status-pill" hidden></span>
+      <button id="botSettings" class="icon-btn" title="Bot settings — swap engine/model" aria-label="Bot settings">⚙️</button>
       <button id="panelToggle" class="icon-btn" title="Toggle details panel" aria-label="Toggle details panel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5zm11 1v12h3V6h-3zM7 6v12h6V6H7z"/></svg>
       </button>
@@ -110,14 +111,23 @@
   <form method="dialog"><button class="primary-btn">Close</button></form>
 </dialog>
 
-<dialog id="newBotDialog" class="sheet">
-  <h3>Add a bot</h3>
-  <p class="muted">Bots live in your config file so they survive restarts. Add an entry like this to <code>config/allbot.config.json</code>, then restart AllBot:</p>
-  <pre id="newBotSnippet"></pre>
-  <div class="dialog-row">
-    <button id="copySnippet" class="ghost-btn">Copy snippet</button>
-    <form method="dialog"><button class="primary-btn">Done</button></form>
-  </div>
+<dialog id="botFormDialog" class="sheet">
+  <h3 id="botFormTitle">＋ Custom bot</h3>
+  <p class="muted" id="botFormHint">Create your own bot. Chief can delegate matching tasks to it. Saved on this device.</p>
+  <form id="botForm" class="bot-form">
+    <label>Name <input id="bfName" required maxlength="40" placeholder="e.g. Writer"></label>
+    <label>Emoji <input id="bfEmoji" maxlength="4" placeholder="✨"></label>
+    <label>Task / instructions
+      <textarea id="bfRole" rows="3" placeholder="You write and edit articles…"></textarea></label>
+    <label>Engine / CLI <select id="bfEngine"></select></label>
+    <label>Model <input id="bfModel" placeholder="optional — engine default"></label>
+    <label>Workspace folder <input id="bfWorkspace" placeholder="data/workspaces/my-bot"></label>
+    <p id="botFormError" class="error-text"></p>
+    <div class="dialog-row">
+      <button type="button" id="botFormCancel" class="ghost-btn">Cancel</button>
+      <button type="submit" id="botFormSave" class="primary-btn">Save bot</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="shortcutsDialog" class="sheet">

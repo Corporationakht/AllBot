@@ -145,7 +145,7 @@ function bubble(text, cls = "", bot = current) {
   return el;
 }
 
-const SUGGESTIONS = ["What can you do?", "Give me today's plan", "Summarize what you know about my project"];
+const SUGGESTIONS = ["Research the latest AI news and summarize it", "Give me today's plan", "What can you and Research do?"];
 function paintSuggestions(show) {
   const box = $("#suggestions");
   box.hidden = !show;
@@ -261,7 +261,9 @@ async function init() {
   if (!Array.isArray(bots)) { initialized = false; bots = []; return; }
   paintBots();
   loadEngines();
-  if (innerWidth > 820 && bots[0]) selectBot(bots[0]);
+  // Chat always starts with Chief; the user can switch bots any time.
+  const start = bots.find((b) => b.id === "chief") || bots[0];
+  if (start) selectBot(start);
 }
 
 /* ---------- composer ---------- */
@@ -284,6 +286,27 @@ $("#composer").onsubmit = async (ev) => {
   input.value = ""; autosize();
   paintSuggestions(false);
   bubble(message, "user", bot);
+  const delegationCards = {};
+  const delegationCard = (evt) => {
+    let card = delegationCards[evt.botId];
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "delegation";
+      $("#messages").append(card);
+      delegationCards[evt.botId] = card;
+    }
+    const label = evt.status === "done" ? "✅ done"
+      : evt.status === "error" ? `⚠️ failed${evt.error ? ": " + evt.error : ""}`
+      : "⏳ working…";
+    card.innerHTML = `<strong></strong><span></span><small></small>`;
+    card.querySelector("strong").textContent =
+      `${evt.emoji || "🤖"} Chief → ${evt.botName} · ${label}`;
+    card.querySelector("span").textContent = evt.reason || "";
+    card.querySelector("small").textContent = evt.task || "";
+    card.classList.toggle("done", evt.status === "done");
+    card.classList.toggle("error", evt.status === "error");
+    $("#messages").scrollTop = $("#messages").scrollHeight;
+  };
   const reply = bubble("", "", bot);
   reply.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
   logActivity(`${bot.name} is working…`);
@@ -303,6 +326,12 @@ $("#composer").onsubmit = async (ev) => {
       for (const line of lines) {
         if (!line.trim()) continue;
         const evt = JSON.parse(line);
+        if (evt.type === "delegation") {
+          delegationCard(evt);
+          // Keep Chief's reply bubble below the delegation cards.
+          $("#messages").append(reply.parentElement);
+          logActivity(`Chief → ${evt.botName}: ${evt.status}`);
+        }
         if (evt.type === "chunk") { text += evt.text; renderRich(reply, text); }
         if (evt.type === "done") { renderRich(reply, evt.text || text); logActivity(`${bot.name} replied`); }
         if (evt.type === "error") { reply.textContent = evt.error; reply.classList.add("error"); logActivity(`${bot.name} hit an error`); }
@@ -332,12 +361,56 @@ $("#enginesBtn").onclick = () => { loadEngines(); $("#enginesDialog").showModal(
 $("#refreshEngines").onclick = loadEngines;
 $("#terminalBtn").onclick = () => $("#terminalDialog").showModal();
 $("#shortcutsBtn").onclick = () => $("#shortcutsDialog").showModal();
-$("#newBot").onclick = () => {
-  $("#newBotSnippet").textContent = JSON.stringify(
-    { id: "my-bot", name: "My Bot", emoji: "✨", engine: "claude-code", role: "You help with …" }, null, 2) + ",";
-  $("#newBotDialog").showModal();
+/* ---------- custom bot form + bot settings (swap engine/model) ---------- */
+let editingBot = null;
+async function fillEngineOptions(selected) {
+  if (!engines.length) await loadEngines();
+  const sel = $("#bfEngine");
+  sel.innerHTML = "";
+  for (const e of engines) {
+    const o = document.createElement("option");
+    o.value = e.id;
+    o.textContent = `${e.name}${e.installed ? " · ready" : ""}`;
+    sel.append(o);
+  }
+  if (selected) sel.value = selected;
+}
+async function openBotForm(bot = null) {
+  editingBot = bot;
+  $("#botFormTitle").textContent = bot ? `⚙️ ${bot.name} settings` : "＋ Custom bot";
+  $("#botFormHint").textContent = bot
+    ? "Swap this bot's engine/model or edit its task. Chat history stays the same."
+    : "Create your own bot. Chief can delegate matching tasks to it. Saved on this device.";
+  $("#bfName").value = bot?.name || "";
+  $("#bfEmoji").value = bot?.emoji || "✨";
+  $("#bfRole").value = bot?.role || "";
+  $("#bfModel").value = bot?.model || "";
+  $("#bfWorkspace").value = bot?.workspace || "";
+  $("#botFormError").textContent = "";
+  await fillEngineOptions(bot?.engine || "claude-code");
+  $("#botFormDialog").showModal();
+  $("#bfName").focus();
+}
+$("#newBot").onclick = () => openBotForm();
+$("#botSettings").onclick = () => { if (current) openBotForm(current); };
+$("#botFormCancel").onclick = () => $("#botFormDialog").close();
+$("#botForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const body = {
+    name: $("#bfName").value.trim(), emoji: $("#bfEmoji").value.trim(),
+    role: $("#bfRole").value.trim(), engine: $("#bfEngine").value,
+    model: $("#bfModel").value.trim(), workspace: $("#bfWorkspace").value.trim(),
+  };
+  const res = await api(editingBot ? `/api/bots/${editingBot.id}` : "/api/bots", {
+    method: editingBot ? "PATCH" : "POST", body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { $("#botFormError").textContent = data.error || "Could not save bot."; return; }
+  $("#botFormDialog").close();
+  bots = await (await api("/api/bots")).json();
+  logActivity(editingBot ? `${data.name} settings saved` : `Custom bot ${data.name} created`);
+  selectBot(bots.find((b) => b.id === data.id) || data);
 };
-$("#copySnippet").onclick = () => navigator.clipboard?.writeText($("#newBotSnippet").textContent);
 
 document.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;

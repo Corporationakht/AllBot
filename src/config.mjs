@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getEngine } from "./engines.mjs";
@@ -36,4 +36,43 @@ export function validateConfig(cfg) {
   cfg.timeoutMs = cfg.timeoutMs || 300000;
   cfg.maxOutputBytes = cfg.maxOutputBytes || 1048576;
   return cfg;
+}
+
+// Where custom bots / engine swaps are persisted. The example config is
+// never overwritten; first save creates the real (git-ignored) config.
+export function configSavePath(options = {}) {
+  return options.configPath || process.env.ALLBOT_CONFIG ||
+    join(ROOT, "config/allbot.config.json");
+}
+
+export function saveConfig(cfg, options = {}) {
+  validateConfig(cfg);
+  const path = configSavePath(options);
+  mkdirSync(dirname(path), { recursive: true });
+  const { bots, timeoutMs, maxOutputBytes } = cfg;
+  writeFileSync(path, JSON.stringify({ bots, timeoutMs, maxOutputBytes }, null, 2) + "\n");
+  return path;
+}
+
+// Build a bot from UI input (custom bot form / settings swap).
+export function botFromInput(input, existing = {}) {
+  const name = String(input.name ?? existing.name ?? "").trim();
+  if (!name) throw new Error("Bot needs a name");
+  const id = existing.id || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Invalid bot name: ${name}`);
+  const bot = {
+    ...existing,
+    id,
+    name,
+    emoji: String(input.emoji ?? existing.emoji ?? "🤖").trim() || "🤖",
+    engine: String(input.engine ?? existing.engine ?? "").trim(),
+    role: String(input.role ?? existing.role ?? "").trim(),
+    workspace: String(input.workspace ?? existing.workspace ?? `data/workspaces/${id}`).trim(),
+  };
+  const model = String(input.model ?? existing.model ?? "").trim();
+  if (model) bot.model = model; else delete bot.model;
+  const engine = getEngine(bot.engine);
+  if (!engine) throw new Error(`Unknown engine: ${bot.engine}`);
+  if (engine.status === "unavailable") throw new Error(`${engine.name} cannot be connected yet`);
+  return bot;
 }

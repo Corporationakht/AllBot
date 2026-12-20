@@ -76,7 +76,7 @@ test("Clerk mode: health/config open, API requires a valid token", async () => {
       headers: { authorization: `Bearer ${makeToken()}` },
     });
     assert.equal(ok.status, 200);
-    assert.equal((await ok.json()).length, 6);
+    assert.equal((await ok.json()).length, 2);
   });
 });
 

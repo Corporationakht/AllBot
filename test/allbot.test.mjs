@@ -4,6 +4,10 @@ import { ENGINES, validateEngines, getEngine } from "../src/engines.mjs";
 import { loadConfig, validateConfig } from "../src/config.mjs";
 import { createAllBotServer } from "../src/server.mjs";
 import { buildPrompt } from "../src/runner.mjs";
+import { planDelegation, runChiefTurn, MAX_SUBTASKS } from "../src/delegate.mjs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 test("engine registry is valid and covers subscription CLIs", () => {
   assert.equal(validateEngines(), true);
@@ -14,10 +18,10 @@ test("engine registry is valid and covers subscription CLIs", () => {
   assert.ok(ENGINES.length >= 18);
 });
 
-test("example config loads with specialist bots", () => {
+test("example config starts with only Chief and Research", () => {
   const cfg = loadConfig();
-  assert.deepEqual(cfg.bots.map((b) => b.id),
-    ["ketua", "konten", "server", "riset", "coding", "demo"]);
+  assert.deepEqual(cfg.bots.map((b) => b.id), ["chief", "research"]);
+  assert.deepEqual(cfg.bots.map((b) => b.name), ["Chief", "Research"]);
 });
 
 test("config rejects unknown engines and bad ids", () => {
@@ -26,28 +30,67 @@ test("config rejects unknown engines and bad ids", () => {
 });
 
 test("prompt includes role and recent history", () => {
-  const p = buildPrompt({ name: "Ketua", role: "Lead." }, [{ from: "user", text: "halo" }], "lanjut");
+  const p = buildPrompt({ name: "Chief", role: "Lead." }, [{ from: "user", text: "halo" }], "lanjut");
   assert.match(p, /Lead\./); assert.match(p, /halo/); assert.match(p, /lanjut/);
 });
 
-test("server health, bots, and mock chat streaming", async () => {
-  const server = createAllBotServer(loadConfig());
+const mockTeam = () => validateConfig({ bots: [
+  { id: "chief", name: "Chief", emoji: "🧭", engine: "mock", role: "Chief of staff." },
+  { id: "research", name: "Research", emoji: "🔎", engine: "mock", role: "Research facts with sources." },
+]});
+
+test("chief delegates research tasks, capped, never to itself", () => {
+  const cfg = mockTeam();
+  const plan = planDelegation(cfg.bots[0], cfg.bots, "Research the latest news and verify the facts");
+  assert.deepEqual(plan.map((p) => p.bot.id), ["research"]);
+  assert.equal(planDelegation(cfg.bots[0], cfg.bots, "hello there").length, 0);
+  assert.ok(MAX_SUBTASKS >= 1 && MAX_SUBTASKS <= 5);
+});
+
+test("server: chief chat delegates to research (mock) and combines", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "allbot-test-"));
+  const server = createAllBotServer(mockTeam(), { configPath: join(dir, "config.json") });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     assert.equal((await (await fetch(`${base}/api/health`)).json()).ok, true);
     const bots = await (await fetch(`${base}/api/bots`)).json();
-    assert.equal(bots.length, 6);
-    const res = await fetch(`${base}/api/bots/demo/chat`, {
+    assert.deepEqual(bots.map((b) => b.id), ["chief", "research"]);
+    const res = await fetch(`${base}/api/bots/chief/chat`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message: "ping" }),
+      body: JSON.stringify({ message: "Research the latest facts about AllBot" }),
     });
     const events = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const delegation = events.filter((e) => e.type === "delegation");
+    assert.deepEqual(delegation.map((e) => e.status), ["started", "done"]);
+    assert.equal(delegation[0].botId, "research");
     assert.equal(events.at(-1).type, "done");
-    assert.match(events.at(-1).text, /ping/);
     const page = await (await fetch(`${base}/`)).text();
-    assert.match(page, /AllBot/);
-  } finally {
-    server.close();
-  }
+    assert.match(page, /Custom bot/);
+  } finally { server.close(); }
+});
+
+test("custom bot creation and engine swap persist to config", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "allbot-test-"));
+  const configPath = join(dir, "config.json");
+  const server = createAllBotServer(mockTeam(), { configPath });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (path, method, body) => fetch(`${base}${path}`, {
+    method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  try {
+    const created = await post("/api/bots", "POST",
+      { name: "Writer", emoji: "✍️", role: "Writes articles.", engine: "mock", model: "m1", workspace: "data/workspaces/writer" });
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).id, "writer");
+    const swapped = await post("/api/bots/writer", "PATCH", { engine: "ollama", model: "" });
+    assert.equal(swapped.status, 200);
+    const saved = JSON.parse(readFileSync(configPath, "utf8"));
+    assert.deepEqual(saved.bots.map((b) => b.id), ["chief", "research", "writer"]);
+    assert.equal(saved.bots[2].engine, "ollama");
+    assert.equal(saved.bots[2].model, undefined);
+    const dup = await post("/api/bots", "POST", { name: "Writer", engine: "mock" });
+    assert.equal(dup.status, 409);
+  } finally { server.close(); }
 });

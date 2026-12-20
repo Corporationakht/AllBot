@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, extname } from "node:path";
-import { loadConfig, ROOT } from "./config.mjs";
+import { loadConfig, saveConfig, botFromInput, ROOT } from "./config.mjs";
 import { ENGINES, getEngine } from "./engines.mjs";
 import { runBot, buildPrompt, checkEngine } from "./runner.mjs";
+import { runChiefTurn } from "./delegate.mjs";
 import { readHistory, appendHistory } from "./history.mjs";
 import { loadAuthConfig, publicAuthConfig, createAuthenticator, AuthError } from "./auth.mjs";
 
@@ -33,8 +34,40 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           throw e;
         }
       }
-      if (url.pathname === "/api/bots") {
-        return send(200, config.bots.map((b) => ({ ...b, engineName: getEngine(b.engine)?.name })));
+      const readJson = async () => {
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 65536) throw new Error("body too large");
+        }
+        return JSON.parse(raw || "{}");
+      };
+      const publicBot = (b) => ({ ...b, engineName: getEngine(b.engine)?.name });
+      if (url.pathname === "/api/bots" && req.method === "GET") {
+        return send(200, config.bots.map(publicBot));
+      }
+      if (url.pathname === "/api/bots" && req.method === "POST") {
+        // + Custom bot: create and persist.
+        try {
+          const bot = botFromInput(await readJson());
+          if (config.bots.some((b) => b.id === bot.id)) {
+            return send(409, { error: `A bot named "${bot.name}" already exists` });
+          }
+          config.bots.push(bot);
+          saveConfig(config, options);
+          return send(201, publicBot(bot));
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const patch = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)$/);
+      if (patch && req.method === "PATCH") {
+        // Bot settings: swap engine/model, edit role/workspace, persisted.
+        const i = config.bots.findIndex((b) => b.id === patch[1]);
+        if (i < 0) return send(404, { error: "bot not found" });
+        try {
+          config.bots[i] = botFromInput(await readJson(), config.bots[i]);
+          saveConfig(config, options);
+          return send(200, publicBot(config.bots[i]));
+        } catch (e) { return send(400, { error: e.message }); }
       }
       if (url.pathname === "/api/engines") {
         const checks = await Promise.all(ENGINES.map(checkEngine));
@@ -58,10 +91,33 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
         const line = (obj) => res.write(JSON.stringify(obj) + "\n");
         try {
-          const text = await runBot(bot, buildPrompt(bot, history, message), {
+          const run = (b, prompt, { delegated = false } = {}) => runBot(b, prompt, {
             timeoutMs: config.timeoutMs, maxOutputBytes: config.maxOutputBytes,
-            onChunk: (t) => line({ type: "chunk", text: t }),
+            // Only Chief's own answer streams into the bubble; delegated
+            // work reports through delegation events instead.
+            onChunk: delegated ? undefined : (t) => line({ type: "chunk", text: t }),
           });
+          let text;
+          if (bot.id === "chief") {
+            // Chief delegates sub-tasks to Research / custom bots, then
+            // combines their results into one answer.
+            text = await runChiefTurn({
+              chief: bot, bots: config.bots, message, history, buildPrompt,
+              emit: (evt) => {
+                if (evt.status === "started") {
+                  appendHistory(evt.botId, { from: "user", text: `[Delegated by Chief] ${evt.task}` });
+                }
+                line(evt);
+              },
+              run: async (b, prompt, opts) => {
+                const out = await run(b, prompt, opts);
+                if (opts?.delegated) appendHistory(b.id, { from: "bot", text: out });
+                return out;
+              },
+            });
+          } else {
+            text = await run(bot, buildPrompt(bot, history, message));
+          }
           appendHistory(bot.id, { from: "bot", text });
           line({ type: "done", text });
         } catch (e) {

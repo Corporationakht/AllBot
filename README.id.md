@@ -36,12 +36,8 @@ punya nama, peran, dan folder kerjanya sendiri:
 
 | Bot | Engine | Tugas |
 |---|---|---|
-| 🧭 **Ketua** | Claude Code | Merencanakan, mendelegasikan, menentukan langkah berikutnya |
-| 🎬 **Konten** | Claude Code | Naskah, hook, caption, jadwal posting |
-| 🖥️ **Server** | Codex | VPS, service, disk, deployment |
-| 🔎 **Riset** | Antigravity | Fakta beserta sumbernya |
-| 💻 **Coding** | Codex | Kode, review, tes |
-| 🤖 **Demo** | Mock | Coba UI tanpa akun apa pun |
+| 🧭 **Chief** | Claude Code | Chat awal; merencanakan, mendelegasikan, menggabungkan hasil |
+| 🔎 **Research** | Antigravity | Fakta, sumber, cek klaim |
 
 Ubah [`config/allbot.config.json`](#konfigurasi) untuk membuat timmu sendiri:
 nama, emoji, engine, instruksi peran, dan folder kerja pribadi per bot.
@@ -164,8 +160,8 @@ Tim botmu ada di `config/allbot.config.json`:
 {
   "bots": [
     {
-      "id": "ketua",
-      "name": "Ketua",
+      "id": "chief",
+      "name": "Chief",
       "emoji": "🧭",
       "engine": "claude-code",          // id engine apa pun dari docs/ENGINES.md
       "role": "You are the chief of staff. Break goals into tasks…"
@@ -265,7 +261,7 @@ nama produk adalah milik pemiliknya masing-masing.
 
 - [x] MVP: daftar bot, chat streaming, registry engine, riwayat, UI PWA
 - [x] Login Clerk (Google/GitHub/email) + allowlist email
-- [ ] Delegasi bot ketua: Ketua membagi subtugas ke bot spesialis
+- [x] Delegasi Chief: Chief membagi subtugas ke Research/custom bot
 - [ ] Group chat: beberapa bot dalam satu thread
 - [ ] Job terjadwal per bot (prompt cron, mis. draf konten harian)
 - [ ] Lampiran file/gambar dan voice note di chat

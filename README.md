@@ -36,15 +36,10 @@ own workspace folder:
 
 | Bot | Engine | Job |
 |---|---|---|
-| 🧭 **Ketua** (Chief) | Claude Code | Plans, delegates, decides next steps |
-| 🎬 **Konten** (Content) | Claude Code | Scripts, hooks, captions, schedules |
-| 🖥️ **Server** | Codex | VPS, services, disk, deployments |
-| 🔎 **Riset** (Research) | Antigravity | Facts with sources |
-| 💻 **Coding** | Codex | Code, reviews, tests |
-| 🤖 **Demo** | Mock | Try the UI with no account at all |
+| 🧭 **Chief** | Claude Code | Default chat; plans, delegates to other bots, combines results |
+| 🔎 **Research** | Antigravity | Facts, sources, checking claims |
 
-Edit [`config/allbot.config.json`](#configuration) to build your own team:
-name, emoji, engine, role instructions, and a private working folder per bot.
+AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use **＋ Custom bot** under the bot list to add your own bots (name, task, engine, model, workspace). Chief delegates suitable sub-tasks to Research/custom bots and combines the results.
 
 ## Features
 
@@ -162,8 +157,8 @@ Your bot team lives in `config/allbot.config.json`:
 {
   "bots": [
     {
-      "id": "ketua",
-      "name": "Ketua",
+      "id": "chief",
+      "name": "Chief",
       "emoji": "🧭",
       "engine": "claude-code",          // any engine id from docs/ENGINES.md
       "role": "You are the chief of staff. Break goals into tasks…"
@@ -262,7 +257,7 @@ belong to their owners.
 
 - [x] MVP: bot roster, streaming chat, engine registry, history, PWA UI
 - [x] Clerk sign-in (Google/GitHub/email) + email allowlist
-- [ ] Chief-bot delegation: Ketua assigns subtasks to specialist bots
+- [x] Chief-bot delegation: Chief assigns subtasks to Research/custom bots
 - [ ] Group chat: several bots in one thread
 - [ ] Scheduled jobs per bot (cron prompts, e.g. a daily content draft)
 - [ ] File/image attachments and voice notes in chat

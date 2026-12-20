@@ -1,6 +1,14 @@
-# Terminal lokal di HP (jalur utama sejak 0.4.0)
+# Terminal lokal di HP (APK eksperimental, sejak 0.4.0)
 
-AllBot sekarang punya **terminal Linux lokal di HP pengguna sendiri**.
+> **Status: eksperimental.** Jalur utama AllBot adalah server + web/PWA
+> dengan CLI resmi login lokal di mesin server pengguna — lihat
+> [ARCHITECTURE.md](ARCHITECTURE.md) dan [ENGINES.md](ENGINES.md).
+> Terminal lokal ini adalah eksperimen APK agar CLI resmi yang sama bisa
+> jalan di HP pengguna sendiri; belum teruji live di HP fisik (lihat
+> "Batas yang jujur" di bawah) dan prioritasnya belakangan
+> ([ROADMAP.md](ROADMAP.md)).
+
+APK AllBot punya **terminal Linux lokal di HP pengguna sendiri**.
 CLI resmi provider (Claude Code, Codex, Antigravity/Gemini, Copilot, …)
 dipasang dan login **di HP itu**, lalu UI chat AllBot menjadi jembatan
 ramah di atasnya. Tidak ada VPS pemilik yang dipakai orang lain; tiap

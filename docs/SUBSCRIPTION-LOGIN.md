@@ -1,4 +1,14 @@
-# Login langganan lokal di APK
+# Login langganan lokal di APK (eksperimental, risiko tinggi)
+
+> **Status: eksperimental dan bukan jalur yang didukung.** Jalur utama
+> AllBot adalah server + web/PWA dengan CLI resmi login lokal di mesin
+> pengguna ([ARCHITECTURE.md](ARCHITECTURE.md),
+> [ENGINES.md](ENGINES.md)); untuk APK, arah yang lebih aman adalah CLI
+> resmi di terminal lokal HP ([TERMINAL-LOKAL.md](TERMINAL-LOKAL.md)).
+> Halaman ini mendokumentasikan jalur lama yang dipertahankan sebagai
+> eksperimen opt-in. Kontribusi baru tidak boleh memperluas jalur ini —
+> aturan proyek hanya CLI/API resmi, lihat
+> [CONTRIBUTING.md](../CONTRIBUTING.md#official-clisapis-only).
 
 Sejak APK 0.3.0, AllBot Android punya layar **🔑 Akun AI**: pengguna
 memencet **Hubungkan ChatGPT/Gemini/Claude/Grok/Copilot/Muse**, login di

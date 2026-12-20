@@ -1,112 +1,300 @@
-# AllBot 🤖
+<div align="center">
+
+<img src="public/icon.svg" width="96" height="96" alt="AllBot logo">
+
+# AllBot
 
 **One chat app for a team of AI bots — each powered by the AI subscription you already pay for.**
 
-AllBot runs on your phone, and optionally on your own VPS. Every bot is a real agent driven through the
-official CLI of its provider, signed in with *your* account: Claude Code,
-Codex, Muse, Antigravity (Gemini), Copilot, Grok Build, Cursor, OpenCode,
-Kimi, Amp, Kiro, Cline and more. Open one app on your phone, pick a bot, chat.
+Sign in the friendly way (Google / email). Behind the scenes, each provider's
+**official CLI** signs in and runs **locally on your own device**.
+AllBot is just the bridge and the chat UI — everything stays local, and every
+user brings their own accounts, RAM, and storage.
 
-![status](https://img.shields.io/badge/status-MVP-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![node](https://img.shields.io/badge/node-%3E%3D20-brightgreen)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Node.js ≥ 20](https://img.shields.io/badge/node-%E2%89%A520-brightgreen.svg)](https://nodejs.org)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-blue.svg)](package.json)
+[![Status: beta](https://img.shields.io/badge/status-beta-orange.svg)](#roadmap)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-6d4aff.svg)](CONTRIBUTING.md)
 
-## Why
+**English** · [Bahasa Indonesia](README.id.md)
 
-You probably pay for several AI plans. Each lives in its own app, with its
-own chat history and no shared context. AllBot puts them in one roster:
+<img src="docs/assets/allbot-ui.svg" width="920" alt="AllBot web UI: bot sidebar, chat bubbles, and message composer (light theme)">
+
+<sub>UI mock of the web app (light theme; dark theme included). No third-party assets.</sub>
+
+</div>
+
+---
+
+## Why AllBot?
+
+You probably pay for several AI plans — Claude, ChatGPT, Gemini, Copilot…
+Each one lives in its own app, with its own history and no shared context.
+AllBot puts them in **one roster of bots**, each with a name, a role, and its
+own workspace folder:
 
 | Bot | Engine | Job |
 |---|---|---|
-| 🧭 Ketua (Chief) | Claude Code | Plans, delegates, decides next steps |
-| 🎬 Konten (Content) | Claude Code | Scripts, hooks, captions, schedules |
-| 🖥️ Server | Codex | VPS, services, disk, deployments |
-| 🔎 Riset (Research) | Antigravity | Facts with sources |
-| 💻 Coding | Codex | Code, reviews, tests |
-| 🤖 Demo | Mock | Try the UI with no account at all |
+| 🧭 **Ketua** (Chief) | Claude Code | Plans, delegates, decides next steps |
+| 🎬 **Konten** (Content) | Claude Code | Scripts, hooks, captions, schedules |
+| 🖥️ **Server** | Codex | VPS, services, disk, deployments |
+| 🔎 **Riset** (Research) | Antigravity | Facts with sources |
+| 💻 **Coding** | Codex | Code, reviews, tests |
+| 🤖 **Demo** | Mock | Try the UI with no account at all |
 
-Edit `config/allbot.config.json` to make your own team: name, emoji, engine,
-role instructions, and a private working folder per bot.
+Edit [`config/allbot.config.json`](#configuration) to build your own team:
+name, emoji, engine, role instructions, and a private working folder per bot.
 
-## Quick start
+## Features
+
+- 🤖 **A team, not a tab bar** — many named bots, each pinned to an engine
+  (provider CLI), a role prompt, and its own workspace and chat history.
+- 🔑 **Your subscriptions, officially** — bots run through each provider's
+  official CLI, signed in with *your* account. AllBot never sees, copies, or
+  proxies your credentials.
+- 💬 **Real chat UI** — responsive web app / PWA with bot list, avatars,
+  bubbles, streaming replies, and light/dark themes. Add it to your phone's
+  home screen.
+- 🔐 **Friendly sign-in** — [Clerk](https://clerk.com) login (Google, GitHub,
+  email…) verified server-side, with an optional email allowlist so only you
+  can use your bots.
+- 🏠 **Local-first & self-hosted** — runs on your laptop, home server, or your
+  own VPS. History is plain JSON on your disk. No AllBot cloud, no telemetry,
+  nobody else's server in the loop.
+- 🪶 **Zero dependencies** — Node.js ≥ 20 standard library only, for both the
+  server and the UI. `git clone`, `npm start`, done.
+- 🛡️ **Safe by construction** — CLIs are spawned **without a shell** (the
+  prompt is a single argv entry), with a per-bot working directory, a hard
+  timeout, and an output size cap.
+- 🧪 **Try before you connect** — a built-in mock bot lets you explore the UI
+  with no account, and `npm run check-engines` shows which CLIs are installed
+  and signed in.
+
+## How it works
+
+```mermaid
+flowchart LR
+    U["👤 You<br/>sign in with Google / email (Clerk)"] --> UI["💬 AllBot chat UI<br/>web / PWA"]
+    UI --> S["🌉 AllBot server<br/>bridge only — no credentials"]
+    S --> C1["claude -p …<br/>official Claude Code CLI"]
+    S --> C2["codex exec …<br/>official Muse"]
+    S --> C3["agy -p … · copilot -p … · …<br/>other official CLIs"]
+    C1 --> A1["Your Claude account"]
+    C2 --> A2["Your ChatGPT account"]
+    C3 --> A3["Your other accounts"]
+```
+
+1. **You sign in the friendly way.** AllBot's own login is Clerk — Google,
+   GitHub, or email, whatever you enable. No terminal typing to get in.
+2. **The official CLI does the real work.** When you send a message, AllBot
+   runs the provider's official CLI headlessly on the same machine
+   (`claude -p "…"`, `codex exec "…"`, `agy -p "…"`, …). That CLI is already
+   signed in with your subscription, exactly as the provider intended.
+3. **AllBot is only the bridge + chat UI.** It builds the prompt (bot role +
+   recent history + your message), streams the reply back into the bubble,
+   and saves history locally. It never reads or stores provider tokens.
+4. **Everything is local, per user.** The server runs on *your* device or
+   *your* VPS, using *your* accounts, RAM, and storage. If a friend installs
+   AllBot, they sign in with their own accounts on their own machine — the
+   project owner's server is never shared with anyone.
+
+> **Honest note:** a consumer subscription (Claude Pro, ChatGPT Plus, Gemini
+> Advanced…) is not an API key. The supported way to use it from your own
+> machine is the provider's official CLI — which is exactly what AllBot
+> drives. See [Subscription risk](#️-subscription-risk-read-this) below.
+
+## Providers
+
+AllBot ships an engine registry of 20 engines. Full sign-in instructions,
+headless commands, and vendor doc links: **[docs/ENGINES.md](docs/ENGINES.md)**
+(verified Dec 2026).
+
+| Sign-in type | Engines |
+|---|---|
+| **Subscription** (official CLI login) | Claude Code (Anthropic) · Muse (OpenAI) · Meta Muse · Antigravity CLI (Google) · Muse · Grok Build (xAI) · Cursor Agent · OpenCode · Qwen Code · Kimi Code · Amp · Kiro CLI · Cline CLI |
+| **API key** (your own key) | Gemini CLI · Crush · Goose · Aider · any OpenAI-compatible API |
+| **Local / built-in** (no account) | Ollama · Mock (demo/testing) |
+
+> ⚠️ API keys in the environment usually **override** subscription sign-in in
+> these CLIs (e.g. `ANTHROPIC_API_KEY` beats your Claude login in `-p` mode).
+> Unset keys you don't mean to bill.
+
+## Quick start (server / web)
+
+Requirements: **Node.js ≥ 20**. That's it — no `npm install`, no build step.
 
 ```bash
 git clone https://github.com/Corporationakht/AllBot.git
 cd AllBot
 cp config/allbot.config.example.json config/allbot.config.json
-npm start            # http://127.0.0.1:8787
-npm run check-engines
+npm start                 # → http://127.0.0.1:8787
 ```
 
-No dependencies. Node.js ≥ 20 stdlib only.
+Open the URL, pick the **Demo** bot, and chat — no account needed. Then
+connect your real subscriptions:
 
-## Connect your subscriptions
+```bash
+npm run check-engines     # which CLIs are installed / signed in?
+npm test                  # run the test suite
+```
 
-Sign in once per engine, on the machine running AllBot, using each
-provider's official CLI (browser OAuth or device code). AllBot never sees or
-stores your credentials; it only runs the CLI headlessly. See
-[docs/ENGINES.md](docs/ENGINES.md) for every supported AI, how its sign-in
-works, and which ones need an API key instead.
+### Connect your subscriptions
 
-**Android (0.4.0): local terminal on your own phone.** The APK bundles
-PRoot and downloads an Alpine Linux rootfs on first setup, so the
-*official* provider CLIs install and sign in **on the phone itself** —
-friendly UI first: pick a provider in **🔑 Akun AI**, sign in with
-Google/email on the provider's official site, and AllBot runs the CLI
-login behind the scenes. No terminal typing needed; the terminal screen
-is advanced/optional. Chat bridges to the local CLI headlessly. This is
-the safer path, because the official CLI itself is what signs in and
-runs. Details, download sizes and honest limits:
-[docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md). The older subscription
-OAuth login remains available as an experimental option with higher
-suspension risk — read [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md).
+Sign in **once per engine, on the machine running AllBot**, using each
+provider's official CLI (browser OAuth or device code):
 
-## Phone app
+```bash
+claude          # Claude Pro/Max (on a server: claude setup-token)
+codex login     # ChatGPT plan (or: codex login --device-auth)
+agy             # Continue with Google (SSH: agy login --no-browser)
+copilot         # then /login with your GitHub Copilot account
+```
 
-- **Web/PWA:** open the server URL on your phone, "Add to Home screen".
-  Responsive chat UI: bot list, avatars, bubbles, light/dark theme.
-- **Android APK:** proper native app in [`android/`](android/) (no WebView).
-  Bots, history and settings live in SQLite on the phone; API keys are
-  encrypted with Android KeyStore. Bots run **directly from the phone**:
-  official provider CLIs in the local Alpine terminal, or your own API
-  key (OpenAI-compatible, Anthropic, Gemini API, streaming); your own
-  AllBot server stays optional. Every user uses their own phone, RAM,
-  storage and accounts — nobody shares the project owner's VPS. Clerk sign-in opens the
-  system browser. Build with `android/build-apk-manual.sh` (JDK 17 +
-  Android SDK 34).
+Headless runs reuse that cached sign-in. Details for every provider:
+[docs/ENGINES.md](docs/ENGINES.md).
 
-## Sign-in (Clerk)
+### Configuration
+
+Your bot team lives in `config/allbot.config.json`:
+
+```jsonc
+{
+  "bots": [
+    {
+      "id": "ketua",
+      "name": "Ketua",
+      "emoji": "🧭",
+      "engine": "claude-code",          // any engine id from docs/ENGINES.md
+      "role": "You are the chief of staff. Break goals into tasks…"
+    }
+    // …add as many bots as you like
+  ],
+  "timeoutMs": 300000,                  // hard timeout per reply
+  "maxOutputBytes": 1048576             // output size cap
+}
+```
+
+Server settings come from environment variables — see
+[`.env.example`](.env.example) (`HOST`, `PORT`, Clerk keys, allowlist, …).
+The server binds to `127.0.0.1:8787` by default.
+
+### Sign-in with Clerk (recommended before exposing)
 
 AllBot uses [Clerk](https://clerk.com) for user sign-in: Google, GitHub,
-email, and other providers you enable in the Clerk dashboard. The free
-Hobby plan (50,000 monthly retained users, up to 3 social connections,
-checked Dec 2026) is plenty for personal use. Set
-`CLERK_PUBLISHABLE_KEY` plus an `ALLBOT_ALLOWED_EMAILS` allowlist so only
-you can use your bots. Without Clerk, AllBot runs in local/demo mode with
-a warning — fine on `127.0.0.1`, never expose it that way. The legacy
-`ALLBOT_TOKEN` shared token still works as an alternative.
-Full guide (Bahasa Indonesia): [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+email, and other providers you enable in the Clerk dashboard. The free Hobby
+plan (50,000 monthly retained users, up to 3 social connections — checked
+Dec 2026) is plenty for personal use.
 
-## Deploy on a VPS
+```bash
+CLERK_PUBLISHABLE_KEY=pk_…                 # from Clerk Dashboard → API keys
+ALLBOT_ALLOWED_EMAILS=you@example.com      # only these emails may use your bots
+npm start
+```
 
-See [deploy/](deploy/): a systemd unit and an install script. Bind stays on
-`127.0.0.1` by default — put it behind your reverse proxy / tunnel, enable
-Clerk sign-in with an email allowlist, and only then expose it.
+Sessions are verified server-side (RS256 against Clerk's JWKS, issuer /
+expiry / authorized-party checks, optional email allowlist). Without Clerk,
+AllBot runs in a local/demo mode with a loud warning — fine on `127.0.0.1`,
+**never expose it that way**. The legacy `ALLBOT_TOKEN` shared token still
+works as an alternative. Full guide (Bahasa Indonesia):
+[docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
 
-## Safety
+### Deploy on your own VPS
 
-- CLIs are spawned **without a shell**; the prompt is a single argv entry.
-- Per-bot working directory, hard timeout, output size cap.
-- Clerk sign-in verified server-side (RS256/JWKS), optional email
-  allowlist, legacy shared token (`ALLBOT_TOKEN`) still supported.
-- Chat history is plain JSON in `data/history/` on your server.
+[`deploy/`](deploy/) contains a systemd unit and an install script for
+Ubuntu. Keep the bind on `127.0.0.1`, put it behind your reverse proxy or
+tunnel with HTTPS, enable Clerk sign-in + email allowlist, and only then
+expose it. Sign in to each engine CLI as the service user afterwards
+(device-code / `--no-browser` flows where available).
 
-## Docs
+### Use it on your phone
 
-- [docs/ENGINES.md](docs/ENGINES.md) — every AI that can sign in, verified Dec 2026
-- [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) — Clerk sign-in setup (Bahasa Indonesia)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [docs/ROADMAP.md](docs/ROADMAP.md)
-- [README.id.md](README.id.md) — Bahasa Indonesia
+- **Web / PWA (recommended today):** open your server URL on your phone and
+  choose "Add to Home screen". You get the full chat UI, streaming included.
+- **Android app — 🧪 experimental / beta:** a native APK (no WebView) is in
+  [`android/`](android/). It can run official provider CLIs in a local
+  terminal on the phone itself, use your own API keys, or talk to your own
+  AllBot server. It's still maturing — expect rough edges, and read the
+  honest limits in [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) before
+  relying on it. The server/web path above is the stable one.
+
+## Security & privacy
+
+- **Credentials stay in the official CLIs.** AllBot never reads, copies, or
+  proxies provider tokens, passwords, or cookies.
+- **No shell, ever.** Engine CLIs are spawned directly; your prompt is one
+  argv entry, so chat text cannot inject shell commands.
+- **Isolation per bot.** Each bot gets its own workspace folder and history
+  file; combine with OS users/containers if you want hard isolation.
+- **Guardrails.** Hard timeout and output cap on every run; default bind is
+  localhost-only.
+- **Your data stays yours.** Chat history is plain JSON in `data/history/` on
+  your machine. No analytics, no telemetry, no third-party calls except
+  Clerk (sign-in) and the providers you connected.
+- **Access control.** Clerk sign-in verified server-side + optional email
+  allowlist; legacy shared token (`ALLBOT_TOKEN`) still supported.
+
+## ⚠️ Subscription risk (read this)
+
+AllBot's main path — driving each provider's **official CLI** on your own
+machine, signed in with your own account — is the way those tools are meant
+to be used. Even so, be aware:
+
+- Providers set the rules for their plans (rate limits, fair use, automation
+  policies) and can change them. Heavy automated use of a consumer plan can
+  get throttled or flagged; you are responsible for staying within each
+  provider's terms.
+- The **experimental** in-app subscription OAuth login (Android beta) reuses
+  the public `client_id` of official CLIs. No provider officially offers
+  third-party apps that path, and some — notably Anthropic since 2026 —
+  actively enforce against subscription tokens in third-party tools.
+  **Accounts can be restricted or suspended.** It is opt-in, clearly warned
+  in-app, and **not** the recommended path. Read
+  [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) before touching it.
+- The safe, official options remain: **official CLI on your own machine**
+  (this README's path) or **your own API key**.
+
+AllBot is an independent open-source project, not affiliated with Anthropic,
+OpenAI, Google, Meta, GitHub, xAI, or any other provider. All product names
+belong to their owners.
+
+## Roadmap
+
+- [x] MVP: bot roster, streaming chat, engine registry, history, PWA UI
+- [x] Clerk sign-in (Google/GitHub/email) + email allowlist
+- [ ] Chief-bot delegation: Ketua assigns subtasks to specialist bots
+- [ ] Group chat: several bots in one thread
+- [ ] Scheduled jobs per bot (cron prompts, e.g. a daily content draft)
+- [ ] File/image attachments and voice notes in chat
+- [ ] Per-bot memory files injected into prompts
+- [ ] Engine session resume instead of history replay
+- [ ] Multi-user with per-user bot rosters
+- [ ] One-command VPS installer with tunnel + HTTPS
+- [ ] 🧪 Android app: graduate from experimental/beta to a signed release
+
+Full list: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Documentation
+
+| Doc | What's inside |
+|---|---|
+| [docs/ENGINES.md](docs/ENGINES.md) | Every AI you can sign in to, how, and vendor links |
+| [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) | Clerk sign-in setup (Bahasa Indonesia) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the server, runner, and auth fit together |
+| [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) | 🧪 Android beta: local terminal on your phone |
+| [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) | ⚠️ Experimental subscription OAuth + risks |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What's done, what's next |
+| [README.id.md](README.id.md) | This README in Bahasa Indonesia |
+
+## Contributing
+
+Contributions are welcome — especially new engines. Add the engine to
+`src/engines.mjs` with its official headless command and sign-in method, and
+document it in `docs/ENGINES.md` with a link to the vendor docs. **Official
+CLIs/APIs only — no token scraping.** Keep the server Node-stdlib-only and
+the UI dependency-free, make `npm test` pass, and keep PRs small and focused.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT © Ahmad Hirzi Ainul Amin
+[MIT](LICENSE) © Ahmad Hirzi Ainul Amin

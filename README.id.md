@@ -1,76 +1,303 @@
-# AllBot 🤖
+<div align="center">
+
+<img src="public/icon.svg" width="96" height="96" alt="Logo AllBot">
+
+# AllBot
 
 **Satu aplikasi chat untuk tim bot AI — tiap bot memakai langganan AI yang sudah kamu bayar.**
 
-AllBot jalan di VPS sendiri. Tiap bot digerakkan lewat CLI resmi penyedianya,
-login dengan akunmu sendiri: Claude Code, Codex, Muse, Antigravity (Gemini),
-Copilot, Grok Build, Cursor, OpenCode, Kimi, Amp, Kiro, Cline, dan lainnya.
-Buka satu aplikasi di HP, pilih bot, chat.
+Login dengan cara yang ramah (Google / email). Di belakang layar, **CLI resmi**
+tiap provider yang login dan jalan **lokal di perangkatmu sendiri**.
+AllBot hanya jembatan + UI chat — semua tetap lokal, dan tiap pengguna memakai
+akun, RAM, dan penyimpanannya sendiri.
 
-## Mulai cepat
+[![Lisensi: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Node.js ≥ 20](https://img.shields.io/badge/node-%E2%89%A520-brightgreen.svg)](https://nodejs.org)
+[![Tanpa dependensi](https://img.shields.io/badge/dependencies-0-blue.svg)](package.json)
+[![Status: beta](https://img.shields.io/badge/status-beta-orange.svg)](#roadmap)
+[![PR diterima](https://img.shields.io/badge/PRs-welcome-6d4aff.svg)](CONTRIBUTING.md)
+
+[English](README.md) · **Bahasa Indonesia**
+
+<img src="docs/assets/allbot-ui.svg" width="920" alt="UI web AllBot: sidebar bot, bubble chat, dan kolom pesan (tema terang)">
+
+<sub>Mock UI aplikasi web (tema terang; tema gelap juga tersedia). Tanpa aset pihak ketiga.</sub>
+
+</div>
+
+---
+
+## Kenapa AllBot?
+
+Kamu mungkin membayar beberapa paket AI — Claude, ChatGPT, Gemini, Copilot…
+Masing-masing tinggal di aplikasinya sendiri, dengan riwayatnya sendiri dan
+tanpa konteks bersama. AllBot menyatukannya dalam **satu daftar bot**, tiap bot
+punya nama, peran, dan folder kerjanya sendiri:
+
+| Bot | Engine | Tugas |
+|---|---|---|
+| 🧭 **Ketua** | Claude Code | Merencanakan, mendelegasikan, menentukan langkah berikutnya |
+| 🎬 **Konten** | Claude Code | Naskah, hook, caption, jadwal posting |
+| 🖥️ **Server** | Codex | VPS, service, disk, deployment |
+| 🔎 **Riset** | Antigravity | Fakta beserta sumbernya |
+| 💻 **Coding** | Codex | Kode, review, tes |
+| 🤖 **Demo** | Mock | Coba UI tanpa akun apa pun |
+
+Ubah [`config/allbot.config.json`](#konfigurasi) untuk membuat timmu sendiri:
+nama, emoji, engine, instruksi peran, dan folder kerja pribadi per bot.
+
+## Fitur
+
+- 🤖 **Tim, bukan deretan tab** — banyak bot bernama, tiap bot terikat ke satu
+  engine (CLI provider), prompt peran, folder kerja, dan riwayat chatnya sendiri.
+- 🔑 **Langgananmu, lewat jalur resmi** — bot berjalan lewat CLI resmi tiap
+  provider, login dengan akun *kamu sendiri*. AllBot tidak pernah melihat,
+  menyalin, atau mem-proxy kredensialmu.
+- 💬 **UI chat sungguhan** — aplikasi web / PWA responsif dengan daftar bot,
+  avatar, bubble, jawaban streaming, dan tema terang/gelap. Tambahkan ke layar
+  utama HP-mu.
+- 🔐 **Login ramah** — login [Clerk](https://clerk.com) (Google, GitHub,
+  email…) terverifikasi di server, dengan allowlist email opsional agar hanya
+  kamu yang bisa memakai botmu.
+- 🏠 **Lokal & self-hosted** — jalan di laptop, server rumah, atau VPS milikmu
+  sendiri. Riwayat berupa JSON biasa di diskmu. Tanpa cloud AllBot, tanpa
+  telemetri, tanpa server orang lain di tengah.
+- 🪶 **Tanpa dependensi** — hanya standard library Node.js ≥ 20, untuk server
+  maupun UI. `git clone`, `npm start`, selesai.
+- 🛡️ **Aman sejak desain** — CLI dijalankan **tanpa shell** (prompt adalah satu
+  argumen argv), dengan folder kerja per bot, timeout keras, dan batas ukuran
+  output.
+- 🧪 **Coba sebelum menghubungkan** — bot mock bawaan untuk menjelajahi UI
+  tanpa akun, dan `npm run check-engines` untuk melihat CLI mana yang sudah
+  terpasang dan login.
+
+## Cara kerja
+
+```mermaid
+flowchart LR
+    U["👤 Kamu<br/>login via Google / email (Clerk)"] --> UI["💬 UI chat AllBot<br/>web / PWA"]
+    UI --> S["🌉 Server AllBot<br/>hanya jembatan — tanpa kredensial"]
+    S --> C1["claude -p …<br/>CLI resmi Claude Code"]
+    S --> C2["codex exec …<br/>CLI resmi Codex"]
+    S --> C3["agy -p … · copilot -p … · …<br/>CLI resmi lainnya"]
+    C1 --> A1["Akun Claude kamu"]
+    C2 --> A2["Akun ChatGPT kamu"]
+    C3 --> A3["Akun lain milikmu"]
+```
+
+1. **Kamu login dengan cara ramah.** Login AllBot sendiri memakai Clerk —
+   Google, GitHub, atau email, sesuai yang kamu aktifkan. Tidak perlu mengetik
+   di terminal untuk masuk.
+2. **CLI resmi yang bekerja sungguhan.** Saat kamu mengirim pesan, AllBot
+   menjalankan CLI resmi provider secara headless di mesin yang sama
+   (`claude -p "…"`, `codex exec "…"`, `agy -p "…"`, …). CLI itu sudah login
+   dengan langgananmu, persis seperti yang dimaksud provider.
+3. **AllBot hanya jembatan + UI chat.** Ia menyusun prompt (peran bot +
+   riwayat terakhir + pesanmu), mengalirkan jawaban ke bubble chat, dan
+   menyimpan riwayat secara lokal. Ia tidak pernah membaca atau menyimpan
+   token provider.
+4. **Semua lokal, per pengguna.** Server jalan di perangkat *kamu* atau VPS
+   *kamu*, memakai akun, RAM, dan penyimpanan *kamu*. Kalau temanmu memasang
+   AllBot, ia login dengan akunnya sendiri di mesinnya sendiri — server
+   pemilik proyek tidak pernah dipakai orang lain.
+
+> **Catatan jujur:** langganan konsumen (Claude Pro, ChatGPT Plus, Gemini
+> Advanced…) bukan API key. Cara yang didukung untuk memakainya dari mesinmu
+> sendiri adalah CLI resmi provider — dan itulah yang digerakkan AllBot.
+> Baca [Risiko langganan](#️-risiko-langganan-baca-dulu) di bawah.
+
+## Provider
+
+AllBot membawa registry 20 engine. Petunjuk login lengkap, perintah headless,
+dan tautan dokumentasi vendor: **[docs/ENGINES.md](docs/ENGINES.md)**
+(diverifikasi Des 2026).
+
+| Jenis login | Engine |
+|---|---|
+| **Langganan** (login CLI resmi) | Claude Code (Anthropic) · Muse (OpenAI) · Meta Muse · Antigravity CLI (Google) · Muse · Grok Build (xAI) · Cursor Agent · OpenCode · Qwen Code · Kimi Code · Amp · Kiro CLI · Cline CLI |
+| **API key** (kunci milikmu) | Gemini CLI · Crush · Goose · Aider · API OpenAI-compatible apa pun |
+| **Lokal / bawaan** (tanpa akun) | Ollama · Mock (demo/tes) |
+
+> ⚠️ API key di environment biasanya **mengalahkan** login langganan di CLI-CLI
+> ini (mis. `ANTHROPIC_API_KEY` menang atas login Claude di mode `-p`). Hapus
+> kunci yang tidak ingin kamu tagihkan.
+
+## Mulai cepat (server / web)
+
+Syarat: **Node.js ≥ 20**. Itu saja — tanpa `npm install`, tanpa build.
 
 ```bash
 git clone https://github.com/Corporationakht/AllBot.git
 cd AllBot
 cp config/allbot.config.example.json config/allbot.config.json
-npm start            # http://127.0.0.1:8787
-npm run check-engines
+npm start                 # → http://127.0.0.1:8787
 ```
 
-Tanpa dependensi. Node.js ≥ 20 saja.
+Buka URL-nya, pilih bot **Demo**, dan chat — tanpa akun. Lalu hubungkan
+langganan aslimu:
 
-## Bot contoh
+```bash
+npm run check-engines     # CLI mana yang terpasang / sudah login?
+npm test                  # jalankan test suite
+```
 
-Ketua (Claude Code), Konten (Claude Code), Server (Codex), Riset
-(Antigravity), Coding (Codex), Demo (mock, tanpa akun). Ubah di
-`config/allbot.config.json`: nama, emoji, engine, instruksi peran, folder
-kerja sendiri per bot.
+### Menghubungkan langgananmu
 
-## Login langganan
+Login **sekali per engine, di mesin yang menjalankan AllBot**, lewat CLI resmi
+tiap provider (OAuth browser atau kode perangkat):
 
-Login sekali per engine di mesin AllBot lewat CLI resminya. AllBot tidak
-pernah melihat/menyimpan kredensialmu. Daftar lengkap + cara login:
+```bash
+claude          # Claude Pro/Max (di server: claude setup-token)
+codex login     # paket ChatGPT (atau: codex login --device-auth)
+agy             # Continue with Google (SSH: agy login --no-browser)
+copilot         # lalu /login dengan akun GitHub Copilot kamu
+```
+
+Run headless memakai ulang login yang tersimpan itu. Detail tiap provider:
 [docs/ENGINES.md](docs/ENGINES.md).
 
-**APK 0.4.0: terminal lokal di HP sendiri.** APK membundel PRoot dan
-mengunduh rootfs Alpine saat setup pertama, jadi CLI resmi provider
-dipasang dan login **di HP itu sendiri**. UI-nya ramah: pilih provider
-di **🔑 Akun AI**, login via Google/email di situs resmi provider,
-AllBot menjalankan login CLI di belakang layar — tidak perlu mengetik
-terminal (layar terminal hanya lanjutan/opsional). Chat dijembatani ke
-CLI lokal. Jalur ini lebih aman karena yang login dan jalan adalah CLI
-resmi provider. Detail, ukuran unduhan, dan batas jujurnya:
-[docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md). Login OAuth langganan
-lama tetap ada sebagai opsi eksperimental berisiko suspend lebih tinggi:
-[docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md).
+### Konfigurasi
 
-## Aplikasi HP
+Tim botmu ada di `config/allbot.config.json`:
 
-- Web/PWA: buka URL server di HP, "Tambah ke layar utama".
-- APK Android native (bukan WebView): bot, riwayat, dan pengaturan
-  tersimpan di SQLite HP; API key terenkripsi Android KeyStore. Bot jalan
-  langsung dari HP: CLI resmi provider di terminal lokal Alpine, atau API
-  key milikmu sendiri (OpenAI-compatible, Anthropic, Gemini API,
-  streaming); server AllBot milikmu tetap opsional. Tiap pengguna pakai
-  HP, RAM, penyimpanan, dan akunnya sendiri — VPS pemilik proyek tidak
-  dipakai orang lain. Login Clerk lewat browser sistem. Build:
-  `android/build-apk-manual.sh` (JDK 17 + Android SDK 34).
+```jsonc
+{
+  "bots": [
+    {
+      "id": "ketua",
+      "name": "Ketua",
+      "emoji": "🧭",
+      "engine": "claude-code",          // id engine apa pun dari docs/ENGINES.md
+      "role": "You are the chief of staff. Break goals into tasks…"
+    }
+    // …tambah bot sebanyak yang kamu mau
+  ],
+  "timeoutMs": 300000,                  // timeout keras per jawaban
+  "maxOutputBytes": 1048576             // batas ukuran output
+}
+```
 
-## Login pengguna (Clerk)
+Pengaturan server berasal dari environment variable — lihat
+[`.env.example`](.env.example) (`HOST`, `PORT`, kunci Clerk, allowlist, …).
+Server secara bawaan bind ke `127.0.0.1:8787`.
 
-Login AllBot memakai [Clerk](https://clerk.com): Google, GitHub, email,
-dan provider lain yang diaktifkan di dashboard Clerk. Plan Hobby gratis
-(50.000 monthly retained users, maks. 3 social connection, dicek Des 2026)
-cukup untuk pemakaian pribadi. Isi `CLERK_PUBLISHABLE_KEY` +
-`ALLBOT_ALLOWED_EMAILS` agar hanya kamu yang bisa memakai bot. Tanpa
-Clerk, AllBot mode lokal/demo dengan peringatan — hanya untuk
-`127.0.0.1`. Token lama `ALLBOT_TOKEN` tetap didukung.
-Panduan lengkap: [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+### Login dengan Clerk (disarankan sebelum diekspos)
 
-## Keamanan
+AllBot memakai [Clerk](https://clerk.com) untuk login pengguna: Google,
+GitHub, email, dan provider lain yang kamu aktifkan di dashboard Clerk. Plan
+Hobby gratis (50.000 monthly retained users, maks. 3 social connection —
+dicek Des 2026) lebih dari cukup untuk pemakaian pribadi.
 
-CLI dijalankan tanpa shell, prompt satu argumen, folder kerja per bot,
-timeout, batas output, login Clerk terverifikasi di server (RS256/JWKS),
-allowlist email, token lama `ALLBOT_TOKEN`, riwayat JSON lokal.
+```bash
+CLERK_PUBLISHABLE_KEY=pk_…                 # dari Clerk Dashboard → API keys
+ALLBOT_ALLOWED_EMAILS=kamu@example.com     # hanya email ini yang boleh memakai botmu
+npm start
+```
 
-Lisensi MIT © Ahmad Hirzi Ainul Amin
+Sesi diverifikasi di server (RS256 terhadap JWKS Clerk, cek issuer / expiry /
+authorized-party, allowlist email opsional). Tanpa Clerk, AllBot berjalan
+dalam mode lokal/demo dengan peringatan keras — aman di `127.0.0.1`, **jangan
+pernah diekspos seperti itu**. Token bersama lama `ALLBOT_TOKEN` tetap bekerja
+sebagai alternatif. Panduan lengkap: [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+
+### Deploy di VPS milikmu sendiri
+
+[`deploy/`](deploy/) berisi unit systemd dan skrip instalasi untuk Ubuntu.
+Pertahankan bind di `127.0.0.1`, letakkan di belakang reverse proxy atau tunnel
+dengan HTTPS, aktifkan login Clerk + allowlist email, baru kemudian ekspos.
+Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
+/ `--no-browser` bila tersedia).
+
+### Pakai di HP
+
+- **Web / PWA (disarankan saat ini):** buka URL servermu di HP dan pilih
+  "Tambah ke layar utama". Kamu dapat UI chat penuh, termasuk streaming.
+- **Aplikasi Android — 🧪 eksperimental / beta:** APK native (bukan WebView)
+  ada di [`android/`](android/). Ia bisa menjalankan CLI resmi provider di
+  terminal lokal di HP itu sendiri, memakai API key milikmu, atau terhubung ke
+  server AllBot milikmu. Statusnya masih matang-mematangkan — wajar ada bagian
+  kasar, dan baca batas jujurnya di
+  [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) sebelum mengandalkannya.
+  Jalur server/web di atas adalah yang stabil.
+
+## Keamanan & privasi
+
+- **Kredensial tetap di CLI resmi.** AllBot tidak pernah membaca, menyalin,
+  atau mem-proxy token, password, atau cookie provider.
+- **Tanpa shell, selamanya.** CLI engine dijalankan langsung; promptmu adalah
+  satu argumen argv, jadi teks chat tidak bisa menyuntikkan perintah shell.
+- **Isolasi per bot.** Tiap bot punya folder kerja dan file riwayatnya sendiri;
+  gabungkan dengan user OS/container bila ingin isolasi keras.
+- **Pagar pengaman.** Timeout keras dan batas output di setiap run; bind
+  bawaan hanya localhost.
+- **Datamu tetap milikmu.** Riwayat chat berupa JSON biasa di `data/history/`
+  di mesinmu. Tanpa analitik, tanpa telemetri, tanpa panggilan pihak ketiga
+  selain Clerk (login) dan provider yang kamu hubungkan.
+- **Kontrol akses.** Login Clerk terverifikasi di server + allowlist email
+  opsional; token bersama lama (`ALLBOT_TOKEN`) tetap didukung.
+
+## ⚠️ Risiko langganan (baca dulu)
+
+Jalur utama AllBot — menggerakkan **CLI resmi** tiap provider di mesinmu
+sendiri, login dengan akunmu sendiri — adalah cara alat-alat itu memang
+dimaksudkan untuk dipakai. Meski begitu, sadari:
+
+- Provider yang menetapkan aturan paket mereka (rate limit, fair use,
+  kebijakan otomasi) dan bisa mengubahnya. Pemakaian otomatis yang berat atas
+  paket konsumen bisa diperlambat atau ditandai; kamu bertanggung jawab tetap
+  berada dalam ketentuan tiap provider.
+- Login OAuth langganan **eksperimental** di dalam aplikasi (beta Android)
+  memakai ulang `client_id` publik milik CLI resmi. Tidak ada provider yang
+  resmi membuka jalur itu bagi aplikasi pihak ketiga, dan sebagian — terutama
+  Anthropic sejak 2026 — aktif menegakkan larangan token langganan di alat
+  pihak ketiga. **Akun bisa dibatasi atau disuspend.** Fitur ini opt-in,
+  diperingatkan jelas di aplikasi, dan **bukan** jalur yang disarankan. Baca
+  [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) sebelum
+  menyentuhnya.
+- Opsi aman yang resmi tetap: **CLI resmi di mesinmu sendiri** (jalur README
+  ini) atau **API key milikmu sendiri**.
+
+AllBot adalah proyek open source independen, tidak berafiliasi dengan
+Anthropic, OpenAI, Google, Meta, GitHub, xAI, atau provider mana pun. Semua
+nama produk adalah milik pemiliknya masing-masing.
+
+## Roadmap
+
+- [x] MVP: daftar bot, chat streaming, registry engine, riwayat, UI PWA
+- [x] Login Clerk (Google/GitHub/email) + allowlist email
+- [ ] Delegasi bot ketua: Ketua membagi subtugas ke bot spesialis
+- [ ] Group chat: beberapa bot dalam satu thread
+- [ ] Job terjadwal per bot (prompt cron, mis. draf konten harian)
+- [ ] Lampiran file/gambar dan voice note di chat
+- [ ] File memori per bot yang disuntikkan ke prompt
+- [ ] Resume sesi engine, bukan memutar ulang riwayat
+- [ ] Multi-user dengan daftar bot per pengguna
+- [ ] Installer VPS satu perintah dengan tunnel + HTTPS
+- [ ] 🧪 Aplikasi Android: naik kelas dari eksperimental/beta ke rilis bertanda tangan
+
+Daftar lengkap: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Dokumentasi
+
+| Dokumen | Isinya |
+|---|---|
+| [docs/ENGINES.md](docs/ENGINES.md) | Semua AI yang bisa kamu login-i, caranya, dan tautan vendor |
+| [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) | Setup login Clerk |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Bagaimana server, runner, dan auth saling terhubung |
+| [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) | 🧪 Beta Android: terminal lokal di HP-mu |
+| [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) | ⚠️ OAuth langganan eksperimental + risikonya |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Yang sudah jadi, yang berikutnya |
+| [README.md](README.md) | README ini dalam bahasa Inggris |
+
+## Kontribusi
+
+Kontribusi diterima — terutama engine baru. Tambahkan engine ke
+`src/engines.mjs` dengan perintah headless resmi dan cara loginnya, lalu
+dokumentasikan di `docs/ENGINES.md` dengan tautan ke dokumentasi vendor.
+**Hanya CLI/API resmi — tanpa token scraping.** Pertahankan server hanya
+Node stdlib dan UI tanpa dependensi, pastikan `npm test` lolos, dan jaga PR
+kecil serta fokus. Lihat [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Lisensi
+
+[MIT](LICENSE) © Ahmad Hirzi Ainul Amin

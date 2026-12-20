@@ -112,13 +112,14 @@ plan-mu.
   `clerk.domainmu.id`), dan sajikan AllBot lewat HTTPS di domain/subdomain
   yang sama keluarga, mis. `https://allbot.domainmu.id` di belakang
   reverse proxy/tunnel. Isi origin itu di `ALLBOT_AUTHORIZED_PARTIES`.
-- **APK Android**: shell WebView menampilkan UI yang sama dari URL server,
-  jadi layar login Clerk muncul di dalam APK; cookie pihak ketiga dan
-  popup OAuth sudah diaktifkan di `MainActivity`. Catatan jujur: Google
-  kadang menolak OAuth dari WebView tertanam (`disallowed_useragent`).
-  Bila itu terjadi, login lewat PWA di browser HP, atau gunakan provider
-  lain (GitHub/email) di APK. Jalur jangka panjangnya Custom Tab / SDK
-  native Clerk — lihat [ROADMAP.md](ROADMAP.md).
+- **APK Android (eksperimental)**: APK adalah aplikasi native (bukan
+  WebView); login Clerk dibuka lewat browser sistem HP lalu kembali ke
+  aplikasi lewat deep link. Jalur utama AllBot tetap server + web/PWA —
+  APK masih eksperimental dan belakangan, lihat
+  [ARCHITECTURE.md](ARCHITECTURE.md) dan [ROADMAP.md](ROADMAP.md).
+  Login Clerk ini juga terpisah dari login langganan AI di APK
+  ([TERMINAL-LOKAL.md](TERMINAL-LOKAL.md),
+  [SUBSCRIPTION-LOGIN.md](SUBSCRIPTION-LOGIN.md)).
 - Jangan membuka AllBot ke internet tanpa Clerk + allowlist (atau token
   lama yang panjang): bot menjalankan CLI dengan akun langgananmu.
 
@@ -147,7 +148,7 @@ plan-mu.
 | `403 …no email claim` | Klaim email belum ditambah (langkah 4) atau token lama; login ulang |
 | `403 not on the allowlist` | Email login berbeda dari `ALLBOT_ALLOWED_EMAILS` |
 | `401 …origin that is not allowed` | Origin AllBot belum ada di `ALLBOT_AUTHORIZED_PARTIES` |
-| Google menolak di APK | Batasan WebView Google; pakai PWA browser atau provider lain |
+| Login Clerk di APK gagal kembali ke aplikasi | APK eksperimental; pakai web/PWA di browser HP, atau provider lain (GitHub/email) |
 | `503 Cannot reach Clerk JWKS` | Server tidak bisa menjangkau Frontend API Clerk; cek jaringan/DNS VPS |
 
 ## Referensi

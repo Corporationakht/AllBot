@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">AllBot chat UI</title>
+  <desc id="desc">Mock of the AllBot web UI: a sidebar with a team of AI bots, chat bubbles, and a message composer. Light theme.</desc>
+  <defs>
+    <linearGradient id="avatarGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d4aff"/>
+      <stop offset="1" stop-color="#00b3a4"/>
+    </linearGradient>
+    <clipPath id="windowClip"><rect x="1" y="1" width="1198" height="758" rx="18"/></clipPath>
+    <style>
+      text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #17171c; }
+      .muted { fill: #6b6b76; }
+      .small { font-size: 13px; }
+      .bot-name { font-size: 16px; font-weight: 600; }
+      .bubble-text { font-size: 15.5px; }
+      .white { fill: #ffffff; }
+    </style>
+  </defs>
+
+  <g clip-path="url(#windowClip)">
+    <!-- app background -->
+    <rect x="0" y="0" width="1200" height="760" fill="#f7f7f8"/>
+
+    <!-- ===== Sidebar ===== -->
+    <rect x="0" y="0" width="320" height="760" fill="#ffffff"/>
+    <line x1="320" y1="0" x2="320" y2="760" stroke="#e6e6ea"/>
+
+    <!-- sidebar header -->
+    <g>
+      <rect x="16" y="16" width="40" height="40" rx="11" fill="url(#avatarGrad)"/>
+      <circle cx="30" cy="33" r="3.4" fill="#ffffff"/>
+      <circle cx="42" cy="33" r="3.4" fill="#ffffff"/>
+      <rect x="29" y="43" width="14" height="3.4" rx="1.7" fill="#ffffff"/>
+      <text x="68" y="35" font-size="18" font-weight="700">AllBot</text>
+      <text x="68" y="53" class="muted small">One app, every AI you own</text>
+      <text x="288" y="44" font-size="17" text-anchor="middle">🌙</text>
+      <line x1="0" y1="72" x2="320" y2="72" stroke="#e6e6ea"/>
+    </g>
+
+    <!-- bot list -->
+    <g>
+      <!-- active bot -->
+      <rect x="8" y="82" width="304" height="68" rx="14" fill="#ececf1"/>
+      <circle cx="48" cy="116" r="22" fill="url(#avatarGrad)"/>
+      <text x="48" y="124" font-size="21" text-anchor="middle">🧭</text>
+      <text x="82" y="112" class="bot-name">Ketua</text>
+      <text x="82" y="131" class="muted small">Claude Code · chief of staff</text>
+      <circle cx="292" cy="116" r="5" fill="#00b3a4"/>
+
+      <circle cx="48" cy="188" r="22" fill="url(#avatarGrad)"/>
+      <text x="48" y="196" font-size="21" text-anchor="middle">🎬</text>
+      <text x="82" y="184" class="bot-name">Konten</text>
+      <text x="82" y="203" class="muted small">Claude Code · scripts &amp; hooks</text>
+
+      <circle cx="48" cy="260" r="22" fill="url(#avatarGrad)"/>
+      <text x="48" y="268" font-size="21" text-anchor="middle">🖥️</text>
+      <text x="82" y="256" class="bot-name">Server</text>
+      <text x="82" y="275" class="muted small">Codex · VPS &amp; deployments</text>
+
+      <circle cx="48" cy="332" r="22" fill="url(#avatarGrad)"/>
+      <text x="48" y="340" font-size="21" text-anchor="middle">🔎</text>
+      <text x="82" y="328" class="bot-name">Riset</text>
+      <text x="82" y="347" class="muted small">Antigravity · facts &amp; sources</text>
+
+      <circle cx="48" cy="404" r="22" fill="url(#avatarGrad)"/>
+      <text x="48" y="412" font-size="21" text-anchor="middle">💻</text>
+      <text x="82" y="400" class="bot-name">Coding</text>
+      <text x="82" y="419" class="muted small">Codex · code, reviews, tests</text>
+
+      <circle cx="48" cy="476" r="22" fill="url(#avatarGrad)"/>
+      <text x="48" y="484" font-size="21" text-anchor="middle">🤖</text>
+      <text x="82" y="472" class="bot-name">Demo</text>
+      <text x="82" y="491" class="muted small">Mock · no account needed</text>
+    </g>
+
+    <!-- sidebar footer -->
+    <g>
+      <line x1="0" y1="672" x2="320" y2="672" stroke="#e6e6ea"/>
+      <circle cx="34" cy="700" r="14" fill="#ececf1"/>
+      <text x="34" y="706" font-size="14" text-anchor="middle">👤</text>
+      <text x="56" y="697" font-size="14" font-weight="600">You</text>
+      <text x="56" y="713" class="muted" font-size="12">signed in with Google</text>
+      <rect x="12" y="724" width="296" height="26" rx="8" fill="#ffffff" stroke="#e6e6ea"/>
+      <text x="160" y="741" font-size="13" text-anchor="middle">Engines &amp; sign-in status</text>
+    </g>
+
+    <!-- ===== Chat pane ===== -->
+    <!-- chat header -->
+    <rect x="320" y="0" width="880" height="72" fill="#ffffff"/>
+    <line x1="320" y1="72" x2="1200" y2="72" stroke="#e6e6ea"/>
+    <circle cx="359" cy="36" r="19" fill="url(#avatarGrad)"/>
+    <text x="359" y="43" font-size="18" text-anchor="middle">🧭</text>
+    <text x="388" y="34" font-size="16" font-weight="700">Ketua</text>
+    <text x="388" y="52" class="muted small">Claude Code · your subscription, running locally</text>
+
+    <!-- messages -->
+    <g>
+      <!-- user -->
+      <path d="M640 100 h492 a18 18 0 0 1 18 18 v14 a18 18 0 0 1 -18 18 h-492 a18 18 0 0 1 -18 -18 v-14 a18 18 0 0 1 18 -18 z" fill="#6d4aff"/>
+      <text x="640" y="122" class="bubble-text white">Plan this week: two videos, one research</text>
+      <text x="640" y="143" class="bubble-text white">piece, and check the server disk.</text>
+
+      <!-- bot -->
+      <path d="M356 182 h560 a18 18 0 0 1 18 18 v58 a18 18 0 0 1 -18 18 h-560 a18 18 0 0 1 -18 -18 v-58 a6 6 0 0 1 6 -6 a18 18 0 0 1 12 -12 z" fill="#ececf1"/>
+      <text x="356" y="208" class="bubble-text">On it. Here is the split:</text>
+      <text x="356" y="232" class="bubble-text">🎬 Konten drafts both scripts today</text>
+      <text x="356" y="256" class="bubble-text">🔎 Riset verifies the facts, 🖥️ Server checks disk</text>
+
+      <!-- user -->
+      <path d="M812 306 h320 a18 18 0 0 1 18 18 v14 a18 18 0 0 1 -18 18 h-320 a18 18 0 0 1 -18 -18 v-14 a18 18 0 0 1 18 -18 z" fill="#6d4aff"/>
+      <text x="812" y="328" class="bubble-text white">Perfect. Start with the scripts.</text>
+      <text x="812" y="349" class="bubble-text white">Keep each hook under 3 seconds.</text>
+
+      <!-- bot streaming -->
+      <path d="M356 386 h470 a18 18 0 0 1 18 18 v36 a18 18 0 0 1 -18 18 h-470 a18 18 0 0 1 -18 -18 v-36 a6 6 0 0 1 6 -6 a18 18 0 0 1 12 -12 z" fill="#ececf1"/>
+      <text x="356" y="412" class="bubble-text">Sending the brief to Konten now — same</text>
+      <text x="356" y="436" class="bubble-text">Claude account, its own workspace folder…</text>
+
+      <!-- typing dots -->
+      <circle cx="356" cy="492" r="5" fill="#6b6b76" opacity="0.45"/>
+      <circle cx="376" cy="492" r="5" fill="#6b6b76" opacity="0.7"/>
+      <circle cx="396" cy="492" r="5" fill="#6b6b76"/>
+    </g>
+
+    <!-- composer -->
+    <rect x="320" y="676" width="880" height="84" fill="#ffffff"/>
+    <line x1="320" y1="676" x2="1200" y2="676" stroke="#e6e6ea"/>
+    <rect x="336" y="694" width="788" height="48" rx="24" fill="#f7f7f8" stroke="#e6e6ea"/>
+    <text x="356" y="724" class="muted" font-size="15.5">Message Ketua…</text>
+    <circle cx="1159" cy="718" r="23" fill="#6d4aff"/>
+    <text x="1159" y="726" font-size="17" text-anchor="middle" class="white">➤</text>
+  </g>
+
+  <rect x="1" y="1" width="1198" height="758" rx="18" fill="none" stroke="#e6e6ea" stroke-width="2"/>
+</svg>

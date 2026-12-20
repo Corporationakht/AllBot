@@ -119,8 +119,10 @@ public class SubChat {
     JSONObject req=new JSONObject().put("contents",contents);
     if(bot.role!=null&&!bot.role.isEmpty()) req.put("systemInstruction",
       new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",bot.role))));
+    req.put("sessionId",java.util.UUID.randomUUID().toString());
     JSONObject body=new JSONObject().put("model",model(bot,"gemini-2.5-pro"))
-      .put("project",project).put("request",req);
+      .put("project",project).put("requestId","agent-"+java.util.UUID.randomUUID())
+      .put("userAgent","antigravity").put("requestType","agent").put("request",req);
     HttpURLConnection c=ApiClient.conn(
       "https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse",body.toString(),hdrs);
     return ApiClient.streamSse(c,sink,line->{ JSONObject j=new JSONObject(line);

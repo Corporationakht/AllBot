@@ -35,7 +35,7 @@ public class SubAuth {
     p=new Provider("chatgpt","ChatGPT / Codex","💬","pkce");
     p.authUrl="https://auth.openai.com/oauth/authorize"; p.tokenUrl="https://auth.openai.com/oauth/token";
     p.clientId="app_EMoamEEZ73f0CkXaXp7hrann"; p.port=1455; p.redirectUri="http://localhost:1455/auth/callback";
-    p.scope="openid profile email offline_access";
+    p.scope="openid profile email offline_access api.connectors.read api.connectors.invoke";
     p.extraAuth="&id_token_add_organizations=true&codex_cli_simplified_flow=true&originator=codex_cli_rs";
     p.defaultModel="gpt-5.2-codex"; PROVIDERS.add(p);
 
@@ -50,7 +50,7 @@ public class SubAuth {
     p.authUrl="https://accounts.google.com/o/oauth2/v2/auth"; p.tokenUrl="https://oauth2.googleapis.com/token";
     p.clientId="1071006060591-"+"tmhssin2h21lcre235vtolojh4g403ep"+".apps.googleusercontent.com"; // public Antigravity client
     p.port=51121; p.redirectUri="http://localhost:51121/oauth-callback";
-    p.scope="https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/cclog https://www.googleapis.com/auth/experimentsandconfigs";
+    p.scope="openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/cclog https://www.googleapis.com/auth/experimentsandconfigs https://www.googleapis.com/auth/aicode";
     p.extraAuth="&access_type=offline&prompt=consent";
     p.clientSecret="GOCSPX-"+"K58FWR486LdLJ1mLB8sXC4z6qDAf"; // public installed-app secret shipped in Antigravity
     p.defaultModel="gemini-2.5-pro"; PROVIDERS.add(p);
@@ -92,7 +92,7 @@ public class SubAuth {
     byte[] v=new byte[32]; new SecureRandom().nextBytes(v);
     String verifier=b64url(v);
     String challenge=b64url(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.UTF_8)));
-    byte[] st=new byte[16]; new SecureRandom().nextBytes(st);
+    byte[] st=new byte[32]; new SecureRandom().nextBytes(st);
     return new String[]{verifier,challenge,b64url(st)};
   }
   public static String authUrl(Provider p,String challenge,String state) throws Exception {

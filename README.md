@@ -110,7 +110,8 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
 - 💻 **Desktop app scaffold** — Electron wrapper for Windows/Mac/Linux in
   `desktop/`, plus installable PWA. See [docs/DESKTOP.md](docs/DESKTOP.md).
 - ⬇️ **Releases**
-- 🧩 **MCP management** — add MCP servers once (catalog, manual stdio/HTTP/SSE, or import `mcpServers` JSON), test tools/resources/prompts, pick per bot, and AllBot syncs the official config for Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode, Qwen, Kimi, Cline and more — preserving your config with backups, local commands only after approval. See [docs/MCP.md](docs/MCP.md). — download page, release script with checksums, changelog,
+- 🧩 **MCP management**
+- 🔀 **Custom providers** — many OpenAI-compatible endpoints (OpenRouter, 9router, FreeLLM, Ollama, LM Studio, Groq, DeepSeek, custom): test connection, load `/models`, pick provider+model per bot, Chief delegation/fallback included, streaming + tool calling, keys local and masked. See [docs/PROVIDERS.md](docs/PROVIDERS.md). — add MCP servers once (catalog, manual stdio/HTTP/SSE, or import `mcpServers` JSON), test tools/resources/prompts, pick per bot, and AllBot syncs the official config for Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode, Qwen, Kimi, Cline and more — preserving your config with backups, local commands only after approval. See [docs/MCP.md](docs/MCP.md). — download page, release script with checksums, changelog,
   in-app update check against GitHub Releases.
   See [docs/DOWNLOAD.md](docs/DOWNLOAD.md).
 - 🎙️ **Live voice** — hands-free talk with a bot: streaming spoken replies,

@@ -21,7 +21,14 @@ sideloading; see the release notes for honest limits.
 
 ### Added
 
-- MCP management (🧩 MCP): catalog/manual/import `mcpServers` JSON,
+- MCP management (🧩 MCP):
+- Custom third-party providers (🔀 Providers): OpenAI-compatible
+  presets (OpenRouter, 9router, FreeLLM, Ollama, LM Studio, Groq,
+  DeepSeek, Together, custom), connection test + `/models` picker,
+  per-bot provider/model, delegation + fallback support, streaming
+  chat and tool calling. Keys stay local (0600), masked, excluded
+  from backup. See [docs/PROVIDERS.md](docs/PROVIDERS.md).
+ catalog/manual/import `mcpServers` JSON,
   connection test listing tools/resources/prompts, per-bot selection,
   and sync into each supported engine's official MCP config
   (Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode,

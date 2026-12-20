@@ -21,6 +21,8 @@ import { createApiTokenRecord, publicTokenRecord, verifyApiToken, hasScope,
   createWebhookRecord, publicWebhookRecord, deliverWebhooks } from "./public-api.mjs";
 import { aggregateUsage, analyticsCsv } from "./analytics.mjs";
 import { validateE2eeBlob, E2EE_MAX_BYTES } from "./e2ee.mjs";
+import { PROVIDER_PRESETS, normalizeProvider, publicProvider,
+  fetchProviderModels, testProvider, runProviderChat } from "./providers.mjs";
 import { MCP_CATALOG, normalizeMcpServer, parseMcpImport, publicMcpServer,
   testMcpServer, syncMcpConfigs, mcpEngineStatus } from "./mcp.mjs";
 import { gzipSync } from "node:zlib";
@@ -59,15 +61,47 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
   };
   const runTracked = async (bot, prompt, opts = {}) => {
     const full = prompt + skillPrompt(bot, skills);
-    const { text, engine } = await runWithFallback(bot, full,
-      (b, pr) => runBot(b, pr, { timeoutMs: config.timeoutMs,
-        maxOutputBytes: config.maxOutputBytes, onChunk: opts.onChunk }),
-      (entry) => { store.data.fallbackLog.unshift(entry);
+    // Attempts: chosen custom provider, fallback providers, then the
+    // bot's CLI engine + engine fallbacks. Chief delegation uses this
+    // same path, so delegated bots can run on custom providers too.
+    const providerById = (pid) => store.data.providers.find((p) => p.id === pid && p.enabled);
+    const attempts = [];
+    if (bot.providerId && providerById(bot.providerId))
+      attempts.push({ label: `provider:${bot.providerId}`,
+        run: () => runProviderChat(providerById(bot.providerId),
+          { model: bot.providerModel, prompt: full, onChunk: opts.onChunk,
+            timeoutMs: config.timeoutMs, fetchImpl: options.fetchImpl }) });
+    for (const pid of bot.fallbackProviders || [])
+      if (pid !== bot.providerId && providerById(pid))
+        attempts.push({ label: `provider:${pid}`,
+          run: () => runProviderChat(providerById(pid),
+            { prompt: full, onChunk: opts.onChunk,
+              timeoutMs: config.timeoutMs, fetchImpl: options.fetchImpl }) });
+    if (!attempts.length || bot.providerId)
+      attempts.push({ label: bot.engine, run: async () => {
+        const r = await runWithFallback(bot, full,
+          (b, pr) => runBot(b, pr, { timeoutMs: config.timeoutMs,
+            maxOutputBytes: config.maxOutputBytes, onChunk: opts.onChunk }),
+          (entry) => { store.data.fallbackLog.unshift(entry);
+            store.data.fallbackLog = store.data.fallbackLog.slice(0, 100); store.save();
+            audit("fallback", `${bot.id}: ${entry.from} failed (${entry.error})`); });
+        return r.text; } });
+    let last;
+    for (const attempt of attempts) {
+      try {
+        const text = await attempt.run();
+        if (attempt.label !== (bot.providerId ? `provider:${bot.providerId}` : bot.engine))
+          audit("fallback-used", `${bot.id} answered via ${attempt.label}`);
+        recordUsage({ ...bot, engine: attempt.label }, prompt, text, opts.kind || "chat");
+        return text;
+      } catch (e) {
+        last = e;
+        store.data.fallbackLog.unshift({ at: now(), botId: bot.id, from: attempt.label, error: e.message });
         store.data.fallbackLog = store.data.fallbackLog.slice(0, 100); store.save();
-        audit("fallback", `${bot.id}: ${entry.from} failed (${entry.error})`); });
-    if (engine !== bot.engine) audit("fallback-used", `${bot.id} answered via ${engine}`);
-    recordUsage({ ...bot, engine }, prompt, text, opts.kind || "chat");
-    return text;
+        audit("fallback", `${bot.id}: ${attempt.label} failed (${e.message})`);
+      }
+    }
+    throw last || new Error("No engine or provider available");
   };
   const notify = (title, body, botId) => {
     store.data.notifications.unshift({ id: id("ntf"), at: now(), title, body, botId, read: false });
@@ -654,6 +688,82 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, publicBot(bot));
       }
 
+
+      // ---- custom third-party providers ----
+      const providerState = () => ({ providers: store.data.providers.map(publicProvider),
+        presets: PROVIDER_PRESETS,
+        bots: visibleBots().map((b) => ({ id: b.id, name: b.name, engine: b.engine,
+          providerId: b.providerId || "", providerModel: b.providerModel || "",
+          fallbackProviders: b.fallbackProviders || [] })) });
+      if (url.pathname === "/api/providers" && req.method === "GET") return send(200, providerState());
+      if (url.pathname.startsWith("/api/providers") && req.method !== "GET" && !isManager(role))
+        return send(403, { error: "Only owner/admin can manage providers", role });
+      if (url.pathname === "/api/providers" && req.method === "POST") {
+        try {
+          const provider = normalizeProvider(await readJson());
+          if (store.data.providers.some((p) => p.id === provider.id))
+            return send(409, { error: `Provider "${provider.name}" already exists` });
+          store.data.providers.push(provider); store.save();
+          audit("provider-add", provider.id);
+          return send(201, { provider: publicProvider(provider), ...providerState() });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      const providerItem = url.pathname.match(/^\/api\/providers\/([a-z0-9-]+)(\/(test|models))?$/);
+      if (providerItem) {
+        const i = store.data.providers.findIndex((p) => p.id === providerItem[1]);
+        if (i < 0) return send(404, { error: "provider not found" });
+        const provider = store.data.providers[i];
+        if (providerItem[3] === "test" && req.method === "POST") {
+          provider.lastTest = await testProvider(provider, options);
+          if (provider.lastTest.models?.length) provider.models = provider.lastTest.models;
+          store.save(); audit("provider-test", `${provider.id} ok=${provider.lastTest.ok}`);
+          return send(200, { provider: publicProvider(provider), test: provider.lastTest });
+        }
+        if (providerItem[3] === "models" && req.method === "POST") {
+          try {
+            provider.models = await fetchProviderModels(provider, options);
+            store.save();
+            return send(200, { provider: publicProvider(provider), models: provider.models });
+          } catch (e) { return send(502, { error: e.message }); }
+        }
+        if (req.method === "PATCH") {
+          try {
+            const updated = normalizeProvider(await readJson(), provider);
+            store.data.providers[i] = updated; store.save();
+            audit("provider-update", `${updated.id} enabled=${updated.enabled}`);
+            return send(200, { provider: publicProvider(updated), ...providerState() });
+          } catch (e) { return send(400, { error: e.message }); }
+        }
+        if (req.method === "DELETE") {
+          store.data.providers.splice(i, 1);
+          for (const bot of config.bots) {
+            if (bot.providerId === providerItem[1]) { delete bot.providerId; delete bot.providerModel; }
+            bot.fallbackProviders = (bot.fallbackProviders || []).filter((x) => x !== providerItem[1]);
+          }
+          saveConfig(config, options); store.save();
+          audit("provider-remove", providerItem[1]);
+          return send(200, { ok: true, ...providerState() });
+        }
+      }
+      const providerBot = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/provider$/);
+      if (providerBot && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can assign providers", role });
+        const bot = config.bots.find((b) => b.id === providerBot[1]);
+        if (!bot || !canSeeBot(role, bot)) return send(404, { error: "bot not found" });
+        const b = await readJson();
+        const known = (pid) => store.data.providers.some((p) => p.id === pid);
+        if (b.providerId && !known(b.providerId)) return send(400, { error: `Unknown provider: ${b.providerId}` });
+        if (b.providerId) bot.providerId = b.providerId; else { delete bot.providerId; delete bot.providerModel; }
+        if (b.providerModel !== undefined) {
+          if (String(b.providerModel).trim()) bot.providerModel = String(b.providerModel).trim();
+          else delete bot.providerModel;
+        }
+        if (Array.isArray(b.fallbackProviders))
+          bot.fallbackProviders = b.fallbackProviders.filter(known);
+        saveConfig(config, options);
+        audit("provider-assign", `${bot.id}: ${bot.providerId || "cli"} ${bot.providerModel || ""}`);
+        return send(200, { bot: publicBot(bot), ...providerState() });
+      }
       // ---- MCP management ----
       const mcpState = () => ({ servers: store.data.mcp.servers.map(publicMcpServer),
         catalog: MCP_CATALOG.map(({ server, ...rest }) => ({ ...rest, server: publicMcpServer(normalizeMcpServer({ name: rest.id, ...server })) })),

@@ -94,6 +94,13 @@ export function botFromInput(input, existing = {}) {
     ? (input.skills ?? existing.skills).map(String) : [];
   bot.mcpServers = Array.isArray(input.mcpServers ?? existing.mcpServers)
     ? (input.mcpServers ?? existing.mcpServers).map(String) : [];
+  // Custom third-party provider (OpenAI-compatible) chosen per bot.
+  const providerId = String(input.providerId ?? existing.providerId ?? "").trim();
+  if (providerId) bot.providerId = providerId; else delete bot.providerId;
+  const providerModel = String(input.providerModel ?? existing.providerModel ?? "").trim();
+  if (providerModel) bot.providerModel = providerModel; else delete bot.providerModel;
+  bot.fallbackProviders = Array.isArray(input.fallbackProviders ?? existing.fallbackProviders)
+    ? (input.fallbackProviders ?? existing.fallbackProviders).map(String) : [];
   const visibility = String(input.visibility ?? existing.visibility ?? "shared").trim();
   if (!["shared", "private"].includes(visibility)) {
     throw new Error(`Bot visibility must be "shared" or "private", got: ${visibility}`);

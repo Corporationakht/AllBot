@@ -77,7 +77,8 @@ menggabungkan hasilnya.
 - 🎤 **Suara masuk, suara keluar** — dikte browser ke kotak pesan dan
   jawaban yang dibacakan (API speech browser; input perlu Chrome/Edge).
 - 🎙️ **Suara live**
-- 🧩 **Pengelolaan MCP** — tambah server MCP sekali (katalog, manual stdio/HTTP/SSE, atau impor JSON `mcpServers`), tes tools/resources/prompts, pilih per bot, AllBot menyinkronkan config resmi Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode, Qwen, Kimi, Cline, dll — config lamamu dipertahankan + dibackup, perintah lokal hanya setelah persetujuan. Lihat [docs/MCP.md](docs/MCP.md). — ngobrol hands-free, balasan diucapkan sambil streaming,
+- 🧩 **Pengelolaan MCP**
+- 🔀 **Custom provider** — banyak endpoint OpenAI-compatible (OpenRouter, 9router, FreeLLM, Ollama, LM Studio, Groq, DeepSeek, custom): tes koneksi, ambil daftar `/models`, pilih provider+model per bot, delegasi Chief/fallback bisa memakainya, streaming + tool calling, API key lokal dan tersamar. Lihat [docs/PROVIDERS.md](docs/PROVIDERS.md). — tambah server MCP sekali (katalog, manual stdio/HTTP/SSE, atau impor JSON `mcpServers`), tes tools/resources/prompts, pilih per bot, AllBot menyinkronkan config resmi Claude Code, Codex, Gemini/Antigravity, Copilot, Cursor, OpenCode, Qwen, Kimi, Cline, dll — config lamamu dipertahankan + dibackup, perintah lokal hanya setelah persetujuan. Lihat [docs/MCP.md](docs/MCP.md). — ngobrol hands-free, balasan diucapkan sambil streaming,
   bisa jeda dan barge-in (langsung bicara untuk menyela).
 - 🖥️ **Berbagi layar** — kirim frame layar ke bot dengan izinmu; Chief bisa
   minta tangkapan, kamu yang menyetujui, semua tercatat di audit log.

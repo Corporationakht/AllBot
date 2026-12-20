@@ -1,7 +1,31 @@
 const $ = (s) => document.querySelector(s);
-let bots = [], current = null, authMode = "local", clerk = null, initialized = false;
+let bots = [], engines = [], current = null, authMode = "local", clerk = null, initialized = false, busy = false;
 const token = () => sessionStorage.getItem("allbot-token") || "";
+const PALETTE = [
+  "linear-gradient(135deg,#6d4aff,#3b5bff)", "linear-gradient(135deg,#00b3a4,#0a9d74)",
+  "linear-gradient(135deg,#ffb020,#ff7a45)", "linear-gradient(135deg,#ec4899,#8b5cf6)",
+  "linear-gradient(135deg,#0ea5e9,#2563eb)", "linear-gradient(135deg,#f43f5e,#f97316)",
+];
+const botColor = (bot) => PALETTE[[...bot.id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+const engineOf = (bot) => engines.find((e) => e.id === bot.engine);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+/* ---------- theme ---------- */
+const themeBtn = $("#theme");
+function paintTheme() {
+  themeBtn.textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙";
+}
+themeBtn.onclick = () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  localStorage.setItem("allbot-theme", dark ? "dark" : "light");
+  paintTheme();
+};
+document.documentElement.dataset.theme = localStorage.getItem("allbot-theme") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+paintTheme();
+
+/* ---------- api + auth (Clerk friendly login, unchanged flow) ---------- */
 async function headers() {
   const h = { "content-type": "application/json", "x-allbot-token": token() };
   if (clerk?.session) h.authorization = `Bearer ${await clerk.session.getToken()}`;
@@ -77,27 +101,157 @@ const signOut = async () => { await clerk?.signOut(); location.reload(); };
 $("#logoutBtn").onclick = signOut;
 $("#loginLogout").onclick = signOut;
 
-function bubble(text, cls = "") {
+/* ---------- activity feed (right panel) ---------- */
+function logActivity(text) {
+  const list = $("#activity");
+  list.querySelector(".muted")?.remove();
+  const li = document.createElement("li");
+  const time = document.createElement("time");
+  time.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const span = document.createElement("span");
+  span.textContent = text;
+  li.append(time, span);
+  list.prepend(li);
+  while (list.children.length > 12) list.lastChild.remove();
+}
+
+/* ---------- messages ---------- */
+function renderRich(el, text) {
+  el.innerHTML = esc(text)
+    .replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.replace(/^\n/, "")}</code></pre>`)
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+}
+
+function bubble(text, cls = "", bot = current) {
+  const row = document.createElement("div");
+  row.className = "msg-row " + cls;
+  const av = document.createElement("div");
+  av.className = "avatar";
+  if (cls === "user") { av.textContent = "🧑"; av.style.background = "linear-gradient(135deg,#334155,#0f172a)"; }
+  else { av.textContent = bot?.emoji || "🤖"; av.style.background = bot ? botColor(bot) : PALETTE[0]; }
   const el = document.createElement("div");
-  el.className = "msg " + cls;
-  el.textContent = text;
-  $("#messages").append(el);
+  el.className = "msg";
+  renderRich(el, text);
+  if (cls !== "user") {
+    const copy = document.createElement("button");
+    copy.className = "copy"; copy.textContent = "Copy"; copy.type = "button";
+    copy.onclick = () => { navigator.clipboard?.writeText(el.innerText); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1200); };
+    el.append(copy);
+  }
+  row.append(av, el);
+  $("#messages").append(row);
   $("#messages").scrollTop = $("#messages").scrollHeight;
   return el;
+}
+
+const SUGGESTIONS = ["What can you do?", "Give me today's plan", "Summarize what you know about my project"];
+function paintSuggestions(show) {
+  const box = $("#suggestions");
+  box.hidden = !show;
+  if (!show) return;
+  box.innerHTML = "";
+  for (const s of SUGGESTIONS) {
+    const chip = document.createElement("button");
+    chip.className = "chip"; chip.type = "button"; chip.textContent = s;
+    chip.onclick = () => { $("#input").value = s; $("#composer").requestSubmit(); };
+    box.append(chip);
+  }
+}
+
+/* ---------- bots, engines, workspace ---------- */
+function paintBotStatus() {
+  const pill = $("#botStatus");
+  if (!current) { pill.hidden = true; return; }
+  const e = engineOf(current);
+  pill.hidden = false;
+  pill.textContent = !e ? (current.engineName || current.engine)
+    : e.installed ? `● ${e.name} ready` : `○ ${e.name} not installed`;
+  pill.classList.toggle("on", !!e?.installed);
+}
+
+function paintWorkspace() {
+  const box = $("#workspaceInfo");
+  if (!current) { box.innerHTML = '<p class="muted">Pick a bot to see its folder.</p>'; return; }
+  box.innerHTML = "";
+  const add = (k, v, code = false) => {
+    const label = document.createElement("span"); label.className = "k"; label.textContent = k;
+    const val = document.createElement(code ? "code" : "div"); val.textContent = v;
+    box.append(label, val);
+  };
+  add("Bot", `${current.emoji || "🤖"} ${current.name}`);
+  add("Engine", current.engineName || current.engine);
+  if (current.workspace) add("Folder on this device", current.workspace, true);
+  if (current.role) add("Role", current.role);
+}
+
+function paintBots(filter = "") {
+  const nav = $("#bots");
+  nav.innerHTML = "";
+  const shown = bots.filter((b) => (b.name + " " + (b.engineName || b.engine)).toLowerCase().includes(filter.toLowerCase()));
+  if (!shown.length) nav.innerHTML = '<p class="muted" style="padding:8px">No bots match.</p>';
+  for (const bot of shown) {
+    const b = document.createElement("button");
+    b.className = "bot" + (current?.id === bot.id ? " active" : "");
+    b.dataset.id = bot.id;
+    const e = engineOf(bot);
+    b.innerHTML = `<span class="avatar"></span><span class="meta"><strong></strong><small></small></span><span class="dot${e?.installed ? " on" : ""}" title="${e?.installed ? "CLI ready" : "CLI not installed"}"></span>`;
+    const av = b.querySelector(".avatar");
+    av.textContent = bot.emoji || "🤖"; av.style.background = botColor(bot);
+    b.querySelector("strong").textContent = bot.name;
+    b.querySelector("small").textContent = bot.engineName || bot.engine;
+    b.onclick = () => selectBot(bot);
+    nav.append(b);
+  }
+  const picker = $("#botPicker");
+  picker.innerHTML = bots.map((b) => `<option value="${b.id}"></option>`).join("");
+  [...picker.options].forEach((o, i) => o.textContent = `${bots[i].emoji || "🤖"} ${bots[i].name} · ${bots[i].engineName || bots[i].engine}`);
+  if (current) picker.value = current.id;
+}
+
+function engineRow(e) {
+  const row = document.createElement("div");
+  row.className = "engine";
+  row.innerHTML = `<span class="dot${e.installed ? " on" : ""}"></span><span class="meta"><strong></strong><small></small></span><span class="pill${e.installed ? " on" : ""}">${e.installed ? "Ready" : "Not installed"}</span>`;
+  row.querySelector("strong").textContent = e.name;
+  row.querySelector("small").textContent = e.version || e.login || e.status || "";
+  row.title = e.login || "";
+  return row;
+}
+
+async function loadEngines() {
+  try {
+    const data = await (await api("/api/engines")).json();
+    if (!Array.isArray(data)) return;
+    engines = data;
+    for (const id of ["#enginesList", "#enginesDialogList"]) {
+      const box = $(id); box.innerHTML = "";
+      engines.forEach((e) => box.append(engineRow(e)));
+    }
+    paintBots($("#search").value);
+    paintBotStatus();
+  } catch { /* panel keeps its placeholder */ }
 }
 
 async function selectBot(bot) {
   current = bot;
   document.body.classList.add("chatting");
-  document.querySelectorAll(".bot").forEach((b) => b.classList.toggle("active", b.dataset.id === bot.id));
+  document.body.classList.remove("panel-open");
   $("#botName").textContent = bot.name;
-  $("#botEngine").textContent = bot.engineName || bot.engine;
-  $("#avatar").textContent = bot.emoji || "🤖";
+  $("#botEngine").textContent = `${bot.engineName || bot.engine}${bot.role ? " · " + bot.role.split(".")[0] : ""}`;
+  const av = $("#avatar");
+  av.textContent = bot.emoji || "🤖"; av.style.background = botColor(bot);
+  $("#botPicker").value = bot.id;
+  paintBots($("#search").value);
+  paintBotStatus();
+  paintWorkspace();
   $("#messages").innerHTML = "";
   const history = await (await api(`/api/bots/${bot.id}/messages`)).json();
   if (!Array.isArray(history)) return;
-  if (!history.length) bubble(`Hi, I'm ${bot.name}. ${bot.role || ""}`);
-  history.forEach((h) => bubble(h.text, h.from === "user" ? "user" : ""));
+  paintSuggestions(!history.length);
+  if (!history.length) bubble(`Hi, I'm ${bot.name}. ${bot.role || ""}`, "", bot);
+  history.forEach((h) => bubble(h.text, h.from === "user" ? "user" : "", bot));
+  $("#input").focus();
 }
 
 async function init() {
@@ -105,47 +259,37 @@ async function init() {
   initialized = true;
   bots = await (await api("/api/bots")).json();
   if (!Array.isArray(bots)) { initialized = false; bots = []; return; }
-  $("#bots").innerHTML = "";
-  for (const bot of bots) {
-    const b = document.createElement("button");
-    b.className = "bot"; b.dataset.id = bot.id;
-    b.innerHTML = `<span class="avatar">${bot.emoji || "🤖"}</span><span><strong></strong><small></small></span>`;
-    b.querySelector("strong").textContent = bot.name;
-    b.querySelector("small").textContent = bot.engineName || bot.engine;
-    b.onclick = () => selectBot(bot);
-    $("#bots").append(b);
-  }
-  if (innerWidth > 720 && bots[0]) selectBot(bots[0]);
+  paintBots();
+  loadEngines();
+  if (innerWidth > 820 && bots[0]) selectBot(bots[0]);
 }
 
-$("#back").onclick = () => document.body.classList.remove("chatting");
-$("#theme").onclick = () => {
-  const dark = document.documentElement.dataset.theme !== "dark";
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  localStorage.setItem("allbot-theme", dark ? "dark" : "light");
-};
-document.documentElement.dataset.theme = localStorage.getItem("allbot-theme") ||
-  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-
-$("#enginesBtn").onclick = async () => {
-  const engines = await (await api("/api/engines")).json();
-  if (!Array.isArray(engines)) return;
-  $("#enginesList").innerHTML = engines.map((e) =>
-    `<div><strong>${e.installed ? "✅" : "⬜"} ${e.name}</strong> · ${e.status}` +
-    `<br><small>${e.version || e.login}</small></div>`).join("");
-  $("#enginesDialog").showModal();
-};
+/* ---------- composer ---------- */
+const input = $("#input");
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 160) + "px";
+}
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#composer").requestSubmit(); }
+});
 
 $("#composer").onsubmit = async (ev) => {
   ev.preventDefault();
-  const message = $("#input").value.trim();
-  if (!message || !current) return;
-  $("#input").value = "";
-  bubble(message, "user");
-  const reply = bubble("…");
+  const message = input.value.trim();
+  if (!message || !current || busy) return;
+  const bot = current;
+  busy = true; $("#send").disabled = true;
+  input.value = ""; autosize();
+  paintSuggestions(false);
+  bubble(message, "user", bot);
+  const reply = bubble("", "", bot);
+  reply.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+  logActivity(`${bot.name} is working…`);
   let text = "";
   try {
-    const res = await api(`/api/bots/${current.id}/chat`, {
+    const res = await api(`/api/bots/${bot.id}/chat`, {
       method: "POST", body: JSON.stringify({ message }),
     });
     const reader = res.body.getReader();
@@ -159,18 +303,53 @@ $("#composer").onsubmit = async (ev) => {
       for (const line of lines) {
         if (!line.trim()) continue;
         const evt = JSON.parse(line);
-        if (evt.type === "chunk") { text += evt.text; reply.textContent = text; }
-        if (evt.type === "done") reply.textContent = evt.text || text;
-        if (evt.type === "error") { reply.textContent = evt.error; reply.classList.add("error"); }
+        if (evt.type === "chunk") { text += evt.text; renderRich(reply, text); }
+        if (evt.type === "done") { renderRich(reply, evt.text || text); logActivity(`${bot.name} replied`); }
+        if (evt.type === "error") { reply.textContent = evt.error; reply.classList.add("error"); logActivity(`${bot.name} hit an error`); }
       }
       $("#messages").scrollTop = $("#messages").scrollHeight;
     }
   } catch (e) {
     reply.textContent = String(e); reply.classList.add("error");
+    logActivity(`${bot.name} hit an error`);
+  } finally {
+    busy = false; $("#send").disabled = false; input.focus();
   }
 };
-$("#input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#composer").requestSubmit(); }
+
+/* ---------- chrome: search, dialogs, panel, shortcuts ---------- */
+$("#search").addEventListener("input", (e) => paintBots(e.target.value));
+$("#botPicker").onchange = (e) => {
+  const bot = bots.find((b) => b.id === e.target.value);
+  if (bot) selectBot(bot);
+};
+$("#back").onclick = () => document.body.classList.remove("chatting");
+$("#panelToggle").onclick = () => {
+  if (innerWidth <= 1180) document.body.classList.toggle("panel-open");
+  else document.body.classList.toggle("panel-hidden");
+};
+$("#enginesBtn").onclick = () => { loadEngines(); $("#enginesDialog").showModal(); };
+$("#refreshEngines").onclick = loadEngines;
+$("#terminalBtn").onclick = () => $("#terminalDialog").showModal();
+$("#shortcutsBtn").onclick = () => $("#shortcutsDialog").showModal();
+$("#newBot").onclick = () => {
+  $("#newBotSnippet").textContent = JSON.stringify(
+    { id: "my-bot", name: "My Bot", emoji: "✨", engine: "claude-code", role: "You help with …" }, null, 2) + ",";
+  $("#newBotDialog").showModal();
+};
+$("#copySnippet").onclick = () => navigator.clipboard?.writeText($("#newBotSnippet").textContent);
+
+document.addEventListener("keydown", (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); document.body.classList.remove("chatting"); $("#search").focus(); $("#search").select(); }
+  else if (mod && e.key === "/") { e.preventDefault(); $("#shortcutsDialog").showModal(); }
+  else if (e.altKey && /^[1-9]$/.test(e.key)) {
+    const bot = bots[Number(e.key) - 1];
+    if (bot) { e.preventDefault(); selectBot(bot); }
+  } else if (e.key === "Escape") {
+    document.body.classList.remove("panel-open", "chatting");
+  }
 });
+
 initAuth().then((ready) => { if (ready) init(); })
   .catch((e) => showLogin(`Sign-in failed to load: ${e.message}`));

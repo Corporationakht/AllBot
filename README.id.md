@@ -19,7 +19,7 @@ akun, RAM, dan penyimpanannya sendiri.
 
 [English](README.md) · **Bahasa Indonesia**
 
-<img src="docs/assets/allbot-ui.svg" width="920" alt="UI web AllBot: sidebar bot, bubble chat, dan kolom pesan (tema terang)">
+<img src="docs/assets/allbot-ui.svg" width="920" alt="UI desktop AllBot: daftar bot, chat, dan panel akun AI (tema terang)">
 
 <sub>Mock UI aplikasi web (tema terang; tema gelap juga tersedia). Tanpa aset pihak ketiga.</sub>
 

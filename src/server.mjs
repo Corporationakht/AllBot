@@ -8,7 +8,8 @@ import { readHistory, appendHistory } from "./history.mjs";
 import { loadAuthConfig, publicAuthConfig, createAuthenticator, AuthError } from "./auth.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
-  ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml" };
+  ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
+  ".png": "image/png", ".ico": "image/x-icon" };
 
 export function createAllBotServer(config = loadConfig(), options = {}) {
   const auth = loadAuthConfig(options.env || process.env);
@@ -69,9 +70,16 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return res.end();
       }
       const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-      if (!/^[a-z0-9._-]+$/i.test(file)) return send(404, { error: "not found" });
-      const data = await readFile(join(ROOT, "public", file));
-      return send(200, data.toString("utf8"), MIME[extname(file)] || "text/plain");
+      if (!/^[a-z0-9._-]+(\/[a-z0-9._-]+)?$/i.test(file) || file.includes("..")) {
+        return send(404, { error: "not found" });
+      }
+      const data = await readFile(join(ROOT, "public", file)).catch((e) => {
+        if (e.code === "ENOENT") return null;
+        throw e;
+      });
+      if (!data) return send(404, { error: "not found" });
+      res.writeHead(200, { "content-type": MIME[extname(file)] || "text/plain", "cache-control": "no-store" });
+      return res.end(data);
     } catch (e) {
       if (!res.headersSent) { res.writeHead(500, { "content-type": "application/json" }); }
       res.end(JSON.stringify({ error: e.message }));

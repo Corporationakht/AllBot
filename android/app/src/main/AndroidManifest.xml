@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.lembarkreatif.allbot">
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="AllBot" android:icon="@drawable/ic_launcher"
+    <application android:label="AllBot" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.AllBot" android:usesCleartextTraffic="false"
         android:extractNativeLibs="true">
         <activity android:name=".MainActivity" android:exported="true"

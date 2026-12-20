@@ -19,9 +19,9 @@ user brings their own accounts, RAM, and storage.
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-<img src="docs/assets/allbot-ui.svg" width="920" alt="AllBot web UI: bot sidebar, chat bubbles, and message composer (light theme)">
+<img src="docs/assets/allbot-ui.svg" width="920" alt="AllBot desktop UI: bot roster, chat, and AI accounts panel (light theme)">
 
-<sub>UI mock of the web app (light theme; dark theme included). No third-party assets.</sub>
+<sub>Desktop UI mock — bot roster, chat, AI accounts panel (light theme; dark theme included). Logo: three AI orbs in one chat bubble. No third-party assets.</sub>
 
 </div>
 

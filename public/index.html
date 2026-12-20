@@ -3,53 +3,142 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AllBot</title>
+<title>AllBot — one app, every AI you own</title>
+<meta name="description" content="One chat app for a team of AI bots, each powered by the AI subscription you already pay for.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#6d4aff">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <section id="loginScreen" hidden>
   <div class="login-card">
-    <div class="logo">🤖</div>
+    <img class="login-logo" src="icon.svg" alt="AllBot logo" width="88" height="88">
     <h1>AllBot</h1>
-    <p>Sign in to chat with your AI team.</p>
+    <p class="login-tag">One app, every AI you own.<br>Sign in the friendly way to chat with your team.</p>
     <div id="clerkSignIn"></div>
     <p id="loginError" class="error-text"></p>
-    <button id="loginLogout" hidden>Sign out and use another account</button>
+    <button id="loginLogout" class="ghost-btn" hidden>Sign out and use another account</button>
   </div>
 </section>
-<aside id="sidebar">
-  <header class="side-head">
-    <div class="logo">🤖</div>
-    <div><strong>AllBot</strong><small>One app, every AI you own</small></div>
-    <button id="theme" title="Toggle theme">🌙</button>
-  </header>
-  <div id="authWarning" class="auth-warning" hidden></div>
-  <nav id="bots"></nav>
-  <footer class="side-foot">
-    <div id="userBar" hidden>
-      <img id="userAvatar" alt="">
-      <span><strong id="userName"></strong><small id="userEmail"></small></span>
-      <button id="logoutBtn" title="Sign out">⎋</button>
+
+<div id="app">
+  <!-- ===== Left: bot roster ===== -->
+  <aside id="sidebar">
+    <header class="side-head">
+      <img class="brand-logo" src="icon.svg" alt="" width="38" height="38">
+      <div class="brand-text"><strong>AllBot</strong><small>One app, every AI you own</small></div>
+      <button id="theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
+    </header>
+    <div id="authWarning" class="auth-warning" hidden></div>
+    <div class="side-tools">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.5l4.7 4.7 1.4-1.4-4.7-4.7A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/></svg>
+        <input id="search" type="search" placeholder="Search bots  (Ctrl+K)" autocomplete="off">
+      </label>
+      <button id="newBot" class="new-bot" title="Add a bot">＋ New bot</button>
     </div>
-    <button id="enginesBtn">Engines &amp; sign-in status</button>
-  </footer>
-</aside>
-<main id="chatPane">
-  <header class="chat-head">
-    <button id="back">‹</button>
-    <div id="avatar" class="avatar">🤖</div>
-    <div><strong id="botName">AllBot</strong><small id="botEngine"></small></div>
-  </header>
-  <section id="messages"></section>
-  <form id="composer">
-    <textarea id="input" rows="1" placeholder="Message…" autocomplete="off"></textarea>
-    <button id="send" type="submit">➤</button>
-  </form>
-</main>
-<dialog id="enginesDialog"><h3>Engines</h3><div id="enginesList"></div>
-<form method="dialog"><button>Close</button></form></dialog>
+    <div class="side-label">Your AI team</div>
+    <nav id="bots" aria-label="Bots"></nav>
+    <footer class="side-foot">
+      <div id="userBar" hidden>
+        <img id="userAvatar" alt="">
+        <span><strong id="userName"></strong><small id="userEmail"></small></span>
+        <button id="logoutBtn" class="icon-btn" title="Sign out" aria-label="Sign out">⎋</button>
+      </div>
+      <button id="enginesBtn" class="ghost-btn wide">🔑 AI accounts &amp; CLI status</button>
+      <button id="shortcutsBtn" class="ghost-btn wide subtle">⌨️ Keyboard shortcuts</button>
+    </footer>
+  </aside>
+
+  <!-- ===== Center: chat ===== -->
+  <main id="chatPane">
+    <header class="chat-head">
+      <button id="back" class="icon-btn" aria-label="Back to bots">‹</button>
+      <div id="avatar" class="avatar">🤖</div>
+      <div class="chat-title"><strong id="botName">AllBot</strong><small id="botEngine">Pick a bot to start</small></div>
+      <span id="botStatus" class="status-pill" hidden></span>
+      <button id="panelToggle" class="icon-btn" title="Toggle details panel" aria-label="Toggle details panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5zm11 1v12h3V6h-3zM7 6v12h6V6H7z"/></svg>
+      </button>
+    </header>
+    <section id="messages" aria-live="polite"></section>
+    <div id="suggestions" hidden></div>
+    <form id="composer">
+      <div class="composer-box">
+        <textarea id="input" rows="1" placeholder="Message your bot…" autocomplete="off"></textarea>
+        <div class="composer-row">
+          <label class="picker" title="Bot / engine">
+            <span aria-hidden="true">🤖</span>
+            <select id="botPicker" aria-label="Bot and engine"></select>
+          </label>
+          <span class="composer-hint">Enter to send · Shift+Enter new line</span>
+          <button id="send" type="submit" title="Send" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6.8l-5.6 5.6L5 11l7-7 7 7-1.4 1.4L12 6.8V19h0z" transform="rotate(90 12 12)"/></svg>
+          </button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <!-- ===== Right: accounts / workspace / tasks ===== -->
+  <aside id="panel">
+    <section class="panel-card">
+      <h3>🔑 AI accounts</h3>
+      <p class="panel-sub">Official CLIs sign in and run locally on this device. AllBot is only the bridge.</p>
+      <div id="enginesList" class="engines"><p class="muted">Checking engines…</p></div>
+      <button id="refreshEngines" class="ghost-btn wide">↻ Refresh status</button>
+    </section>
+    <section class="panel-card">
+      <h3>📁 Workspace</h3>
+      <div id="workspaceInfo" class="kv"><p class="muted">Pick a bot to see its folder.</p></div>
+    </section>
+    <section class="panel-card grow">
+      <h3>⚡ Activity</h3>
+      <ul id="activity" class="activity"><li class="muted">No tasks yet this session.</li></ul>
+    </section>
+    <button id="terminalBtn" class="ghost-btn wide subtle">&gt;_ Terminal (advanced)</button>
+  </aside>
+</div>
+
+<dialog id="enginesDialog" class="sheet">
+  <h3>AI accounts &amp; CLI status</h3>
+  <p class="muted">Sign-in happens in each provider's official CLI, locally on your device — friendly Google / email login, no terminal typing needed.</p>
+  <div id="enginesDialogList" class="engines"></div>
+  <form method="dialog"><button class="primary-btn">Close</button></form>
+</dialog>
+
+<dialog id="newBotDialog" class="sheet">
+  <h3>Add a bot</h3>
+  <p class="muted">Bots live in your config file so they survive restarts. Add an entry like this to <code>config/allbot.config.json</code>, then restart AllBot:</p>
+  <pre id="newBotSnippet"></pre>
+  <div class="dialog-row">
+    <button id="copySnippet" class="ghost-btn">Copy snippet</button>
+    <form method="dialog"><button class="primary-btn">Done</button></form>
+  </div>
+</dialog>
+
+<dialog id="shortcutsDialog" class="sheet">
+  <h3>Keyboard shortcuts</h3>
+  <table class="keys">
+    <tr><td><kbd>Ctrl/⌘ K</kbd></td><td>Search bots</td></tr>
+    <tr><td><kbd>Alt 1–9</kbd></td><td>Switch bot</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Send message</td></tr>
+    <tr><td><kbd>Shift Enter</kbd></td><td>New line</td></tr>
+    <tr><td><kbd>Ctrl/⌘ /</kbd></td><td>This list</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Back / close panel</td></tr>
+  </table>
+  <form method="dialog"><button class="primary-btn">Close</button></form>
+</dialog>
+
+<dialog id="terminalDialog" class="sheet">
+  <h3>Terminal (advanced)</h3>
+  <p class="muted">You never need the terminal to sign in or chat — AllBot runs each provider's official CLI behind the scenes on this device. For manual checks, open a terminal here and run e.g. <code>npm run check-engines</code>, <code>claude</code>, <code>codex login</code> or <code>gemini</code>.</p>
+  <form method="dialog"><button class="primary-btn">Close</button></form>
+</dialog>
+
 <script src="app.js"></script>
 </body>
 </html>

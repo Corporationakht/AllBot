@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback launcher icon (pre-adaptive). Master: brand/allbot-icon.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">
-    <path android:fillColor="#6D4AFF" android:pathData="M0,0h100v100h-100z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M35,35m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M65,35m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M32,62h36v7h-36z"/>
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#3B5BFF" android:pathData="M0,0h512v512h-512z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M126,392l14,-82c-23.4,-12.3 -40,-36.9 -40,-52V176c0,-41.4 33.6,-75 75,-75h162c41.4,0 75,33.6 75,75v82c0,41.4 -33.6,75 -75,75H214l-62,65c-8.5,8.9 -24.6,2.8 -26,-6z"/>
+    <path android:fillColor="#6D4AFF" android:pathData="M176,183m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0"/>
+    <path android:fillColor="#00B3A4" android:pathData="M256,183m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0"/>
+    <path android:fillColor="#FFB020" android:pathData="M336,183m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0"/>
 </vector>

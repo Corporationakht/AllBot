@@ -20,16 +20,16 @@
 <text x="74" y="179" class="name">Ketua</text><text x="74" y="198" class="muted small">Claude Code · chief of staff</text>
 <circle cx="272" cy="182" r="4.5" fill="#0a9d74"/>
 <rect x="20" y="227" width="42" height="42" rx="13" fill="url(#av1)"/><text x="41" y="255" font-size="20" text-anchor="middle">🎬</text>
-<text x="74" y="245" class="name">Konten</text><text x="74" y="264" class="muted small">Claude Code · scripts & hooks</text>
+<text x="74" y="245" class="name">Konten</text><text x="74" y="264" class="muted small">Claude Code · scripts &amp; hooks</text>
 <circle cx="272" cy="248" r="4.5" fill="#0a9d74"/>
 <rect x="20" y="293" width="42" height="42" rx="13" fill="url(#av2)"/><text x="41" y="321" font-size="20" text-anchor="middle">🖥️</text>
-<text x="74" y="311" class="name">Server</text><text x="74" y="330" class="muted small">Codex · VPS & deployments</text>
+<text x="74" y="311" class="name">Server</text><text x="74" y="330" class="muted small">Codex · VPS &amp; deployments</text>
 <circle cx="272" cy="314" r="4.5" fill="#0a9d74"/>
 <rect x="20" y="359" width="42" height="42" rx="13" fill="url(#av3)"/><text x="41" y="387" font-size="20" text-anchor="middle">🔎</text>
-<text x="74" y="377" class="name">Riset</text><text x="74" y="396" class="muted small">Antigravity · facts & sources</text>
+<text x="74" y="377" class="name">Riset</text><text x="74" y="396" class="muted small">Antigravity · facts &amp; sources</text>
 <circle cx="272" cy="380" r="4.5" fill="#0a9d74"/>
 <rect x="20" y="425" width="42" height="42" rx="13" fill="url(#av4)"/><text x="41" y="453" font-size="20" text-anchor="middle">💻</text>
-<text x="74" y="443" class="name">Coding</text><text x="74" y="462" class="muted small">Codex · write & review code</text>
+<text x="74" y="443" class="name">Coding</text><text x="74" y="462" class="muted small">Codex · write &amp; review code</text>
 <circle cx="272" cy="446" r="4.5" fill="#0a9d74"/>
 <rect x="20" y="491" width="42" height="42" rx="13" fill="url(#av5)"/><text x="41" y="519" font-size="20" text-anchor="middle">🤖</text>
 <text x="74" y="509" class="name">Demo</text><text x="74" y="528" class="muted small">Mock · try the UI</text>

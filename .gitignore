@@ -1,0 +1,11 @@
+node_modules/
+data/history/
+data/workspaces/
+config/allbot.config.json
+.env
+*.log
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.apk

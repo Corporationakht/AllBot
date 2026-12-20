@@ -1,0 +1,77 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { join, extname } from "node:path";
+import { loadConfig, ROOT } from "./config.mjs";
+import { ENGINES, getEngine } from "./engines.mjs";
+import { runBot, buildPrompt, checkEngine } from "./runner.mjs";
+import { readHistory, appendHistory } from "./history.mjs";
+
+const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
+  ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml" };
+
+export function createAllBotServer(config = loadConfig()) {
+  const token = process.env.ALLBOT_TOKEN || "";
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, "http://localhost");
+      const send = (code, body, type = "application/json") => {
+        res.writeHead(code, { "content-type": type, "cache-control": "no-store" });
+        res.end(typeof body === "string" ? body : JSON.stringify(body));
+      };
+      if (url.pathname === "/api/health") return send(200, { ok: true, bots: config.bots.length });
+      if (url.pathname.startsWith("/api/") && token && req.headers["x-allbot-token"] !== token) {
+        return send(401, { error: "unauthorized" });
+      }
+      if (url.pathname === "/api/bots") {
+        return send(200, config.bots.map((b) => ({ ...b, engineName: getEngine(b.engine)?.name })));
+      }
+      if (url.pathname === "/api/engines") {
+        const checks = await Promise.all(ENGINES.map(checkEngine));
+        return send(200, ENGINES.map((e, i) => ({ ...e, ...checks[i] })));
+      }
+      const m = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/(messages|chat)$/);
+      if (m) {
+        const bot = config.bots.find((b) => b.id === m[1]);
+        if (!bot) return send(404, { error: "bot not found" });
+        if (m[2] === "messages") return send(200, readHistory(bot.id));
+        if (req.method !== "POST") return send(405, { error: "POST only" });
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 65536) return send(413, { error: "message too large" });
+        }
+        const message = JSON.parse(raw || "{}").message?.trim();
+        if (!message) return send(400, { error: "message is required" });
+        const history = readHistory(bot.id);
+        appendHistory(bot.id, { from: "user", text: message });
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        const line = (obj) => res.write(JSON.stringify(obj) + "\n");
+        try {
+          const text = await runBot(bot, buildPrompt(bot, history, message), {
+            timeoutMs: config.timeoutMs, maxOutputBytes: config.maxOutputBytes,
+            onChunk: (t) => line({ type: "chunk", text: t }),
+          });
+          appendHistory(bot.id, { from: "bot", text });
+          line({ type: "done", text });
+        } catch (e) {
+          line({ type: "error", error: e.message });
+        }
+        return res.end();
+      }
+      const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+      if (!/^[a-z0-9._-]+$/i.test(file)) return send(404, { error: "not found" });
+      const data = await readFile(join(ROOT, "public", file));
+      return send(200, data.toString("utf8"), MIME[extname(file)] || "text/plain");
+    } catch (e) {
+      if (!res.headersSent) { res.writeHead(500, { "content-type": "application/json" }); }
+      res.end(JSON.stringify({ error: e.message }));
+    }
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const port = Number(process.env.PORT || 8787);
+  const host = process.env.HOST || "127.0.0.1";
+  createAllBotServer().listen(port, host, () =>
+    console.log(`AllBot listening on http://${host}:${port}`));
+}

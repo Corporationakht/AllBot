@@ -32,22 +32,28 @@ Login sekali per engine di mesin AllBot lewat CLI resminya. AllBot tidak
 pernah melihat/menyimpan kredensialmu. Daftar lengkap + cara login:
 [docs/ENGINES.md](docs/ENGINES.md).
 
-Di APK, layar **🔑 Akun AI** juga bisa login langganan langsung di HP
-(ChatGPT, Claude, Gemini, Copilot, Grok, Muse): token terenkripsi
-hanya di HP pengguna, chat jalan lokal dari HP. Ini bukan jalur resmi
-pihak ketiga dan berisiko suspend — baca
-[docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) dulu.
+**APK 0.4.0: terminal lokal di HP sendiri.** APK membundel PRoot dan
+mengunduh rootfs Alpine saat setup pertama, jadi CLI resmi provider
+dipasang dan login **di HP itu sendiri**. UI-nya ramah: pilih provider
+di **🔑 Akun AI**, login via Google/email di situs resmi provider,
+AllBot menjalankan login CLI di belakang layar — tidak perlu mengetik
+terminal (layar terminal hanya lanjutan/opsional). Chat dijembatani ke
+CLI lokal. Jalur ini lebih aman karena yang login dan jalan adalah CLI
+resmi provider. Detail, ukuran unduhan, dan batas jujurnya:
+[docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md). Login OAuth langganan
+lama tetap ada sebagai opsi eksperimental berisiko suspend lebih tinggi:
+[docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md).
 
 ## Aplikasi HP
 
 - Web/PWA: buka URL server di HP, "Tambah ke layar utama".
 - APK Android native (bukan WebView): bot, riwayat, dan pengaturan
   tersimpan di SQLite HP; API key terenkripsi Android KeyStore. Bot jalan
-  langsung dari HP pakai API key milikmu sendiri (OpenAI-compatible,
-  Anthropic, Gemini API, streaming), atau lewat server AllBot milikmu
-  sendiri untuk CLI langganan yang tidak bisa jalan di Android. Tiap
-  pengguna pakai HP, key, dan servernya sendiri — VPS pemilik proyek
-  tidak dipakai orang lain. Login Clerk lewat browser sistem. Build:
+  langsung dari HP: CLI resmi provider di terminal lokal Alpine, atau API
+  key milikmu sendiri (OpenAI-compatible, Anthropic, Gemini API,
+  streaming); server AllBot milikmu tetap opsional. Tiap pengguna pakai
+  HP, RAM, penyimpanan, dan akunnya sendiri — VPS pemilik proyek tidak
+  dipakai orang lain. Login Clerk lewat browser sistem. Build:
   `android/build-apk-manual.sh` (JDK 17 + Android SDK 34).
 
 ## Login pengguna (Clerk)

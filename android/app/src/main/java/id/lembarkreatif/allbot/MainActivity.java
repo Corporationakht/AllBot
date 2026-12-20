@@ -68,13 +68,16 @@ public class MainActivity extends Activity {
   void showBot(){ if(current==null||chatBox==null)return; title.setText(current.emoji+" "+current.name);
     chatBox.removeAllViews(); List<Store.Msg> ms=store.messages(current.id);
     if(ms.isEmpty()) bubble("bot","Halo, aku "+current.name+" ("+modeLabel(current.mode)+"). "+
-      ("server".equals(current.mode)?"Bot ini lewat server AllBot milikmu sendiri, karena CLI langganan tidak bisa jalan di Android."
-       :"demo".equals(current.mode)?"Mode demo lokal. Ubah mode bot (tahan lama nama bot) dan isi API key-mu di Pengaturan."
-       :"Bot ini langsung dari HP-mu pakai API key milikmu sendiri."));
+      (current.mode!=null&&current.mode.startsWith("cli-")?"Bot ini menjalankan CLI resmi provider di terminal lokal HP ini. Hubungkan dulu lewat 🔑 Akun AI."
+       :"server".equals(current.mode)?"Bot ini lewat server AllBot milikmu sendiri (opsional)."
+       :"demo".equals(current.mode)?"Mode demo lokal. Hubungkan CLI resmi lewat 🔑 Akun AI, atau isi API key-mu di Pengaturan."
+       :"Bot ini langsung dari HP-mu pakai akun/key milikmu sendiri."));
     for(Store.Msg m:ms) bubble(m.from,m.text);
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN)); }
-  String modeLabel(String m){ if(m!=null&&m.startsWith("sub-")){ SubAuth.Provider pr=SubAuth.byId(m.substring(4));
-      return "langganan "+(pr==null?m:pr.label)+" (lokal HP)"; }
+  String modeLabel(String m){ if(m!=null&&m.startsWith("cli-")){ LocalTerm.Cli c=LocalTerm.byId(m.substring(4));
+      return "CLI resmi "+(c==null?m:c.label)+" di HP ini"; }
+    if(m!=null&&m.startsWith("sub-")){ SubAuth.Provider pr=SubAuth.byId(m.substring(4));
+      return "langganan "+(pr==null?m:pr.label)+" (eksperimental)"; }
     switch(m){case "openai":return "API langsung";case "anthropic":return "Anthropic API";
     case "gemini":return "Gemini API";case "server":return "server sendiri / CLI";default:return "demo lokal";} }
   TextView bubble(String from,String text){ boolean me="user".equals(from);
@@ -88,7 +91,7 @@ public class MainActivity extends Activity {
     lp.width=(int)(getResources().getDisplayMetrics().widthPixels*0.78);
     row.addView(t,lp); chatBox.addView(row);
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN)); return t; }
-  ApiClient.Keys keys(){ ApiClient.Keys k=new ApiClient.Keys(); k.store=store;
+  ApiClient.Keys keys(){ ApiClient.Keys k=new ApiClient.Keys(); k.store=store; k.context=this;
     k.openai=Crypto.dec(store.get("key_openai","")); k.anthropic=Crypto.dec(store.get("key_anthropic",""));
     k.gemini=Crypto.dec(store.get("key_gemini","")); k.serverUrl=store.get("server_url","");
     String tok=Crypto.dec(store.get("server_token","")); String sess=Crypto.dec(store.get("clerk_session",""));
@@ -150,8 +153,8 @@ public class MainActivity extends Activity {
     EditText name=field(box,"Nama",bot.name,false);
     EditText emoji=field(box,"Emoji avatar",bot.emoji,false);
     EditText role=field(box,"Peran / instruksi",bot.role,false);
-    String[] modes={"demo","sub-chatgpt","sub-claude","sub-gemini","sub-copilot","sub-grok","sub-muse","openai","anthropic","gemini","server"};
-    String[] labels={"Demo lokal","Langganan ChatGPT (login lokal)","Langganan Claude (login lokal)","Langganan Gemini (login lokal)","Langganan Copilot (login lokal)","Langganan Grok (login lokal)","Langganan Muse (login lokal)","API langsung (OpenAI-compatible)","Anthropic API","Google Gemini API","Server sendiri (CLI langganan)"};
+    String[] modes={"demo","cli-claude","cli-codex","cli-antigravity","cli-gemini","cli-copilot","cli-grok","cli-muse","openai","anthropic","gemini","server","sub-chatgpt","sub-claude","sub-gemini","sub-copilot","sub-grok","sub-muse"};
+    String[] labels={"Demo lokal","CLI resmi Claude Code (HP ini)","CLI resmi Codex/ChatGPT (HP ini)","CLI resmi Gemini/Antigravity (HP ini)","CLI resmi Gemini CLI (HP ini)","CLI resmi Copilot (HP ini)","CLI resmi Grok (HP ini, glibc)","CLI resmi Muse (HP ini, eksperimental)","API langsung (OpenAI-compatible)","Anthropic API","Google Gemini API","Server sendiri (opsional)","Langganan ChatGPT (OAuth eksperimental)","Langganan Claude (OAuth eksperimental)","Langganan Gemini (OAuth eksperimental)","Langganan Copilot (OAuth eksperimental)","Langganan Grok (OAuth eksperimental)","Langganan Muse (OAuth eksperimental)"};
     Spinner mode=new Spinner(this); mode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
     int sel=Arrays.asList(modes).indexOf(bot.mode); mode.setSelection(sel<0?0:sel);
     box.addView(tv("Jalur engine",13,muted,true)); box.addView(mode);
@@ -168,8 +171,103 @@ public class MainActivity extends Activity {
     if(!isNew) b.setNeutralButton("Hapus",(d,w)->{ store.deleteBot(bot.id); current=null; refreshBots();
       if(!bots.isEmpty())current=bots.get(0); refreshBots(); showBot(); });
     b.show(); }
-  void akunAi(){ LinearLayout box=new LinearLayout(this);
-    box.addView(tv("Login langganan tersimpan terenkripsi di HP ini saja. Chat jalan langsung dari HP-mu pakai akunmu sendiri — tidak lewat server kami/VPS siapa pun. Orang lain yang install AllBot login pakai akunnya sendiri.",13,muted,false));
+  // Friendly account screen: pick a provider, tap connect, log in on the
+  // provider's official site (Google / email / other account). AllBot runs
+  // the official CLI login behind the scenes in the local terminal; the
+  // user never has to type terminal commands. Terminal is advanced-only.
+  void akunAi(){ LocalTerm term=new LocalTerm(this);
+    LinearLayout box=new LinearLayout(this);
+    box.addView(tv("Hubungkan akun AI-mu sendiri. Pilih provider, lalu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. AllBot menjalankan CLI resmi provider di HP ini di belakang layar; kamu tidak perlu melihat terminal. Semua lokal di HP ini, bukan VPS siapa pun.",13,muted,false));
+    TextView status=tv(term.ready()?"✅ Terminal lokal siap (Alpine + Node di HP ini)."
+      :term.rootfsReady()?"Terminal lokal setengah siap — lanjutkan setup."
+      :"Terminal lokal belum disiapkan. Setup sekali: unduh Alpine ~3,8 MB + Node (puluhan MB). Butuh ruang kosong ~700 MB, HP arm64.",13,ink,true);
+    status.setPadding(0,dp(14),0,dp(4)); box.addView(status);
+    if(!term.ready()){ Button setup=btn("▶ Siapkan terminal lokal");
+      setup.setTextSize(17); setup.setPadding(dp(16),dp(14),dp(16),dp(14));
+      setup.setOnClickListener(v->runProgress("Menyiapkan terminal lokal",
+        log->{ term.setup(log); },()->akunAi()));
+      box.addView(setup); }
+    for(LocalTerm.Cli cli:LocalTerm.CLIS){
+      TextView head=tv(cli.emoji+" "+cli.label,16,ink,true);
+      head.setPadding(0,dp(18),0,dp(2)); box.addView(head);
+      box.addView(tv(cli.note,12,muted,false));
+      TextView st=tv(term.ready()?"Mengecek status…":"Siapkan terminal lokal dulu.",12,muted,false);
+      box.addView(st);
+      Button b=btn("Hubungkan "+cli.label);
+      b.setTextSize(16); b.setPadding(dp(16),dp(12),dp(16),dp(12));
+      b.setEnabled(term.ready());
+      b.setOnClickListener(v->connectCli(term,cli));
+      box.addView(b);
+      if(term.ready()) new Thread(()->{ boolean inst=term.cliInstalled(cli);
+        boolean logged=inst&&term.cliLoggedIn(cli); String ver=inst?term.cliVersion(cli):"";
+        runOnUiThread(()->{ st.setText(inst?("Terpasang"+(ver.isEmpty()?"":" "+ver)
+          +" · "+(logged?"✅ sudah login":"belum login")):"Belum terpasang");
+          b.setText(logged?"Login ulang "+cli.label:inst?"Login "+cli.label:"Pasang + login "+cli.label); });
+      }).start();
+    }
+    TextView exp=tv("Jalur lama: login langganan OAuth pihak ketiga (eksperimental, risiko suspend lebih tinggi). Jalur CLI resmi di atas lebih aman karena yang login dan jalan adalah CLI resmi provider di HP-mu.",12,muted,false);
+    exp.setPadding(0,dp(20),0,dp(4)); box.addView(exp);
+    Button old=btn("Login OAuth eksperimental…");
+    old.setOnClickListener(v->akunOAuth()); box.addView(old);
+    Button adv=btn("Terminal lokal (lanjutan, opsional)");
+    adv.setOnClickListener(v->startActivity(new Intent(this,TerminalActivity.class)));
+    box.addView(adv);
+    new AlertDialog.Builder(this).setTitle("🔑 Akun AI").setView(dialogScroll(box))
+      .setNegativeButton("Tutup",null).show(); }
+  interface ProgressTask { void run(LocalTerm.Sink log) throws Exception; }
+  void runProgress(String title,ProgressTask task,Runnable done){
+    LinearLayout box=new LinearLayout(this);
+    TextView logView=tv("",12,ink,false); logView.setTypeface(Typeface.MONOSPACE);
+    logView.setTextIsSelectable(true); box.addView(logView);
+    AlertDialog dlg=new AlertDialog.Builder(this).setTitle(title)
+      .setView(dialogScroll(box)).setNegativeButton("Tutup",null).show();
+    StringBuilder acc=new StringBuilder();
+    new Thread(()->{ try{ task.run(t->{ acc.append(t);
+        runOnUiThread(()->logView.setText(acc.toString())); });
+        runOnUiThread(()->{ toast("✅ Selesai"); if(done!=null)done.run(); });
+      }catch(Exception e){ acc.append("\n⚠️ ").append(e.getMessage());
+        runOnUiThread(()->logView.setText(acc.toString())); } }).start(); }
+  void connectCli(LocalTerm term,LocalTerm.Cli cli){
+    new AlertDialog.Builder(this).setTitle("Hubungkan "+cli.label)
+      .setMessage("AllBot akan memasang CLI resmi "+cli.label+" di HP ini (bila belum ada), lalu membuka login resminya. Kamu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. Tidak perlu mengetik perintah terminal.\n\nJalur ini lebih aman daripada token OAuth pihak ketiga karena yang login dan berjalan adalah CLI resmi provider di perangkatmu sendiri. Tetap ikuti ketentuan provider.")
+      .setPositiveButton("Lanjut login", (d,w)->loginCli(term,cli))
+      .setNegativeButton("Batal",null).show(); }
+  void loginCli(LocalTerm term,LocalTerm.Cli cli){
+    LinearLayout box=new LinearLayout(this);
+    TextView hint=tv("Menyiapkan login "+cli.label+"…",14,ink,true); box.addView(hint);
+    TextView logView=tv("",12,muted,false); logView.setTypeface(Typeface.MONOSPACE);
+    logView.setTextIsSelectable(true); box.addView(logView);
+    AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Login "+cli.label)
+      .setView(dialogScroll(box)).setNegativeButton("Tutup",null).show();
+    StringBuilder acc=new StringBuilder(); boolean[] opened={false};
+    LocalTerm.Sink sink=t->{ acc.append(t); String all=acc.toString();
+      runOnUiThread(()->logView.setText(all));
+      // Open the official provider login page as soon as the CLI prints it.
+      java.util.regex.Matcher m=java.util.regex.Pattern
+        .compile("https://[^\\s\"'<>]+").matcher(all);
+      String url=null; while(m.find()) url=m.group();
+      if(url!=null&&!opened[0]&&(url.contains("auth")||url.contains("login")
+          ||url.contains("oauth")||url.contains("device")||url.contains("claude")
+          ||url.contains("google")||url.contains("github")||url.contains("openai")
+          ||url.contains("chatgpt")||url.contains("x.ai")||url.contains("meta"))){
+        opened[0]=true; String open=url;
+        runOnUiThread(()->{ hint.setText("Selesaikan login di browser resmi provider, lalu kembali ke AllBot.");
+          try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(open))); }
+          catch(Exception e){ toast("Tidak ada browser"); } }); }
+    };
+    new Thread(()->{ try{
+        if(!term.cliInstalled(cli)){ sink.onChunk("Memasang CLI resmi "+cli.label+" di HP ini…\n");
+          int rc=term.runShell(cli.install,null,sink,20*60_000);
+          if(rc!=0) throw new Exception("Pemasangan "+cli.label+" gagal (kode "+rc+"). Lihat log."); }
+        sink.onChunk("\nMembuka login resmi "+cli.label+"…\n");
+        int rc=term.runShell(cli.login,null,sink,10*60_000);
+        boolean logged=term.cliLoggedIn(cli);
+        runOnUiThread(()->{ hint.setText(logged?"✅ "+cli.label+" terhubung di HP ini."
+          :"Login selesai dijalankan (kode "+rc+"). Bila browser masih terbuka, selesaikan di sana lalu cek status di Akun AI.");
+          toast(logged?"✅ "+cli.label+" terhubung":"Cek status "+cli.label+" di Akun AI"); });
+      }catch(Exception e){ runOnUiThread(()->hint.setText("⚠️ "+e.getMessage())); } }).start(); }
+  void akunOAuth(){ LinearLayout box=new LinearLayout(this);
+    box.addView(tv("⚠️ Eksperimental: token langganan dipakai aplikasi pihak ketiga. Risiko dibatasi/disuspend lebih tinggi daripada jalur CLI resmi. Token tersimpan terenkripsi di HP ini saja.",13,muted,false));
     for(SubAuth.Provider pr:SubAuth.PROVIDERS){
       boolean on=SubAuth.connected(store,pr.id);
       TextView head=tv(pr.emoji+" "+pr.label+" — "+(on?"✅ terhubung":"belum terhubung"),15,ink,true);
@@ -181,7 +279,7 @@ public class MainActivity extends Activity {
         else confirmConnect(pr); });
       box.addView(b);
     }
-    new AlertDialog.Builder(this).setTitle("🔑 Akun AI (langganan lokal)").setView(dialogScroll(box))
+    new AlertDialog.Builder(this).setTitle("Login OAuth eksperimental").setView(dialogScroll(box))
       .setNegativeButton("Tutup",null).show(); }
   void confirmConnect(SubAuth.Provider pr){
     String extra="claude".equals(pr.id)?"\n\n⚠️ Anthropic paling tegas: sejak 2026 mereka melarang token langganan dipakai tool pihak ketiga dan menegakkannya. Risiko suspend Claude paling nyata."

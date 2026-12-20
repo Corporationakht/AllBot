@@ -15,11 +15,16 @@ mkdir -p "$OUT" "$WORK/classes" "$WORK/dex"
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$WORK/gen" --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 3 --version-name 0.3.0 "$WORK/res.zip"
+  --version-code 4 --version-name 0.4.0 "$WORK/res.zip"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -source 17 -target 17 -cp "$JAR" -d "$WORK/classes" \
   $(find app/src/main/java "$WORK/gen" -name '*.java')
 "$BT/d8" --lib "$JAR" --min-api 26 --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')
 (cd "$WORK/dex" && zip -q "$WORK/unsigned.apk" classes.dex)
+# Bundle PRoot native libs (arm64) so Android extracts them to nativeLibraryDir,
+# the only location modern Android allows executing binaries from.
+mkdir -p "$WORK/lib/arm64-v8a"
+cp app/src/main/jniLibs/arm64-v8a/*.so "$WORK/lib/arm64-v8a/"
+(cd "$WORK" && zip -q -r "$WORK/unsigned.apk" lib)
 "$BT/zipalign" -f 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
 KEYSTORE="$WORK/debug.keystore"
 "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storepass android \

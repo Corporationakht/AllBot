@@ -8,17 +8,21 @@ import org.json.*;
  * Two honest paths per bot:
  * 1) Direct from the phone with the user's own API key (OpenAI-compatible,
  *    Anthropic, Google Gemini API) — no AllBot server involved.
- * 2) The user's own AllBot server, for subscription CLIs that cannot run
- *    on Android (Claude Code, Codex, Muse, Gemini CLI, ...).
+ * 2) Official provider CLIs running in AllBot's local terminal on this
+ *    phone (PRoot + Alpine), logged in by the user through official flows.
+ * 3) The user's own AllBot server (optional), or experimental subscription
+ *    OAuth (sub-* modes).
  */
 public class ApiClient {
   public interface Sink { void onChunk(String t); }
-  public static class Keys { public String openai="",anthropic="",gemini="",serverUrl="",serverToken=""; public Store store; }
+  public static class Keys { public String openai="",anthropic="",gemini="",serverUrl="",serverToken=""; public Store store; public android.content.Context context; }
 
   public static String chat(Store.Bot bot, List<Store.Msg> history, String message, Keys k, Sink sink) throws Exception {
+    if(bot.mode!=null&&bot.mode.startsWith("cli-"))
+      return new LocalTerm(k.context).chatCli(bot,bot.mode.substring(4),history,message,t->sink.onChunk(t));
     if(bot.mode!=null&&bot.mode.startsWith("sub-")) return SubChat.chat(k.store,bot,history,message,sink);
     switch(bot.mode){
-      case "demo": { String t="Mode demo lokal di HP-mu. Isi API key milikmu di Pengaturan (⚙), atau arahkan bot ini ke server AllBot milikmu untuk CLI langganan. Pesanmu: “"+message+"”";
+      case "demo": { String t="Mode demo lokal di HP-mu. Hubungkan CLI resmi lewat 🔑 Akun AI (jalan di terminal lokal HP ini), atau isi API key milikmu di Pengaturan (⚙). Pesanmu: “"+message+"”";
         for(String w:t.split("(?<= )")){ sink.onChunk(w); Thread.sleep(12);} return t; }
       case "anthropic": return anthropic(bot,history,message,k,sink);
       case "gemini": return gemini(bot,history,message,k,sink);
@@ -97,7 +101,7 @@ public class ApiClient {
       return sb.toString(); });
   }
   static String server(Store.Bot bot,String msg,Keys k,Sink sink) throws Exception {
-    if(k.serverUrl.isEmpty()) throw new Exception("URL server AllBot milikmu belum diisi di Pengaturan. CLI langganan tidak bisa jalan di Android, jadi bot ini butuh servermu sendiri.");
+    if(k.serverUrl.isEmpty()) throw new Exception("URL server AllBot milikmu belum diisi di Pengaturan. Alternatif tanpa server: mode CLI lokal di HP ini lewat 🔑 Akun AI.");
     String base=k.serverUrl.replaceAll("/$","");
     String id=(bot.serverBot==null||bot.serverBot.isEmpty())?"ketua":bot.serverBot;
     JSONObject body=new JSONObject().put("message",msg);

@@ -17,7 +17,8 @@ public class Store extends SQLiteOpenHelper {
     seed(d,"Konten","🎬","Kamu bot konten: naskah, hook, caption, jadwal. Bahasa Indonesia santai.","openai","gpt-4o-mini","https://api.openai.com/v1","","konten");
     seed(d,"Riset","🔎","Kamu bot riset. Jawab dengan fakta dan sumber, tandai yang belum pasti.","gemini","gemini-2.5-flash","","","riset");
     seed(d,"Coding","💻","Kamu bot coding. Beri kode yang jalan, jelaskan seperlunya.","anthropic","claude-sonnet-4-5","","","coding");
-    seed(d,"Server CLI","🖥️","Bot lewat server AllBot milikmu sendiri (CLI langganan).","server","","","","server");
+    seed(d,"Claude Lokal","🟠","Bot Claude Code resmi yang jalan di terminal lokal HP ini.","cli-claude","","","","");
+    seed(d,"Server CLI","🖥️","Bot lewat server AllBot milikmu sendiri (opsional).","server","","","","server");
   }
   void seed(SQLiteDatabase d,String n,String e,String r,String m,String mo,String b,String s,String sb){
     ContentValues v=new ContentValues();v.put("name",n);v.put("emoji",e);v.put("role",r);v.put("mode",m);v.put("model",mo);v.put("base_url",b);v.put("server_bot",sb);d.insert("bots",null,v);}

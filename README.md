@@ -46,12 +46,18 @@ stores your credentials; it only runs the CLI headlessly. See
 [docs/ENGINES.md](docs/ENGINES.md) for every supported AI, how its sign-in
 works, and which ones need an API key instead.
 
-The Android app also has an **🔑 Akun AI** screen that signs in to a
-subscription (ChatGPT, Claude, Gemini, Copilot, Grok, Muse) right on
-the phone: tokens stay encrypted on that phone and chat runs locally.
-That is not an officially supported third-party path and risks account
-suspension — read [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md)
-first.
+**Android (0.4.0): local terminal on your own phone.** The APK bundles
+PRoot and downloads an Alpine Linux rootfs on first setup, so the
+*official* provider CLIs install and sign in **on the phone itself** —
+friendly UI first: pick a provider in **🔑 Akun AI**, sign in with
+Google/email on the provider's official site, and AllBot runs the CLI
+login behind the scenes. No terminal typing needed; the terminal screen
+is advanced/optional. Chat bridges to the local CLI headlessly. This is
+the safer path, because the official CLI itself is what signs in and
+runs. Details, download sizes and honest limits:
+[docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md). The older subscription
+OAuth login remains available as an experimental option with higher
+suspension risk — read [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md).
 
 ## Phone app
 
@@ -59,11 +65,11 @@ first.
   Responsive chat UI: bot list, avatars, bubbles, light/dark theme.
 - **Android APK:** proper native app in [`android/`](android/) (no WebView).
   Bots, history and settings live in SQLite on the phone; API keys are
-  encrypted with Android KeyStore. Bots run either **directly from the
-  phone** with your own API key (OpenAI-compatible, Anthropic, Gemini API,
-  streaming) or through **your own** AllBot server for subscription CLIs,
-  which cannot run on Android. Every user uses their own phone, keys and
-  server — nobody shares the project owner's VPS. Clerk sign-in opens the
+  encrypted with Android KeyStore. Bots run **directly from the phone**:
+  official provider CLIs in the local Alpine terminal, or your own API
+  key (OpenAI-compatible, Anthropic, Gemini API, streaming); your own
+  AllBot server stays optional. Every user uses their own phone, RAM,
+  storage and accounts — nobody shares the project owner's VPS. Clerk sign-in opens the
   system browser. Build with `android/build-apk-manual.sh` (JDK 17 +
   Android SDK 34).
 

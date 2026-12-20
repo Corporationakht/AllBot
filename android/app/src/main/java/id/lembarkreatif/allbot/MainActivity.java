@@ -16,7 +16,7 @@ import java.util.*;
 public class MainActivity extends Activity {
   Store store; List<Store.Bot> bots; Store.Bot current;
   LinearLayout botBar,chatBox; ScrollView scroll; EditText input; TextView title;
-  boolean dark; int bg,card,ink,muted,accent;
+  boolean dark; int bg,card,ink,muted,accent,line,green,amber,soft; String screen="chat";
   static final String DEFAULT_CLERK_PK="pk_test_YW1wbGUtZG92ZS0yNzQzLmNsZXJrLmFjY291bnRzLmRldiQ";
   protected void onCreate(Bundle b){ super.onCreate(b);
     store=new Store(this); dark="1".equals(store.get("dark","0")); palette();
@@ -26,45 +26,78 @@ public class MainActivity extends Activity {
     if(current==null&&!bots.isEmpty()) current=bots.get(0);
     refreshBots(); showBot(); }
   protected void onNewIntent(Intent i){ super.onNewIntent(i); handleDeepLink(i); }
-  void palette(){ if(dark){bg=0xFF121218;card=0xFF1E1E28;ink=0xFFF2F2F7;muted=0xFF9A9AB0;accent=0xFF8B6CFF;}
-    else{bg=0xFFF7F5F2;card=0xFFFFFFFF;ink=0xFF14141C;muted=0xFF6B6B7B;accent=0xFF6D4AFF;} }
+  void palette(){ if(dark){bg=0xFF0F0F14;card=0xFF1C1C26;ink=0xFFF4F4F8;muted=0xFF9B9BAE;accent=0xFF8B6CFF;line=0xFF2C2C3C;soft=0xFF26263A;}
+    else{bg=0xFFF6F4EF;card=0xFFFFFFFF;ink=0xFF17171F;muted=0xFF6E6E7E;accent=0xFF6D4AFF;line=0xFFE7E2D9;soft=0xFFEFEBFF;}
+    green=0xFF16A34A; amber=0xFFD97706; }
+  GradientDrawable cardBg(int fill,int r){ GradientDrawable g=round(fill,r); g.setStroke(dp(1),line); return g; }
+  TextView pill(String s,int fg,int fill){ TextView t=tv(s,11,fg,true); t.setBackground(round(fill,999));
+    t.setPadding(dp(9),dp(4),dp(9),dp(4)); return t; }
+  TextView avatar(String text,int color,int size){ TextView t=tv(text,size,Color.WHITE,true);
+    t.setGravity(Gravity.CENTER); t.setBackground(round(color,999));
+    t.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46))); return t; }
+  Button primaryBtn(String s){ Button b=new Button(this); b.setText(s); b.setAllCaps(false);
+    b.setTextColor(Color.WHITE); b.setTextSize(15); b.setTypeface(Typeface.DEFAULT_BOLD);
+    b.setBackground(round(accent,16)); b.setPadding(dp(18),dp(13),dp(18),dp(13));
+    b.setStateListAnimator(null); return b; }
+  Button ghostBtn(String s){ Button b=new Button(this); b.setText(s); b.setAllCaps(false);
+    b.setTextColor(ink); b.setTextSize(14); b.setBackground(cardBg(card,16));
+    b.setPadding(dp(14),dp(11),dp(14),dp(11)); b.setStateListAnimator(null); return b; }
+  LinearLayout cardBox(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+    c.setBackground(cardBg(card,20)); c.setPadding(dp(16),dp(14),dp(16),dp(14));
+    c.setElevation(dp(1)); return c; }
+  public void onBackPressed(){ if(!"chat".equals(screen)){ screen="chat"; buildUi(); refreshBots(); showBot(); }
+    else super.onBackPressed(); }
   int dp(int v){ return (int)(v*getResources().getDisplayMetrics().density); }
   GradientDrawable round(int color,int r){ GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(r));return g; }
   TextView tv(String s,int size,int color,boolean bold){ TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
     if(bold)t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
-  Button btn(String s){ Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(ink);
-    b.setBackground(round(card,14)); b.setPadding(dp(12),dp(6),dp(12),dp(6)); return b; }
-  void buildUi(){
+  Button btn(String s){ return ghostBtn(s); }
+  void buildUi(){ screen="chat";
     LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(bg);
-    LinearLayout top=new LinearLayout(this); top.setPadding(dp(16),dp(14),dp(10),dp(6)); top.setGravity(Gravity.CENTER_VERTICAL);
-    title=tv("AllBot",22,ink,true); top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-    Button theme=btn(dark?"☀️":"🌙"); theme.setOnClickListener(v->{dark=!dark;store.put("dark",dark?"1":"0");palette();buildUi();refreshBots();showBot();});
-    Button gear=btn("⚙"); gear.setOnClickListener(v->settings());
-    Button akun=btn("🔑 Akun AI"); akun.setOnClickListener(v->akunAi());
-    top.addView(theme); top.addView(akun); top.addView(gear); root.addView(top);
-    TextView sub=tv("Bot, riwayat & key tersimpan di HP ini. Bukan di VPS orang lain.",12,muted,false);
-    sub.setPadding(dp(16),0,dp(16),dp(8)); root.addView(sub);
+    LinearLayout top=new LinearLayout(this); top.setPadding(dp(16),dp(16),dp(12),dp(4));
+    top.setGravity(Gravity.CENTER_VERTICAL);
+    top.addView(avatar("A",accent,19));
+    LinearLayout titles=new LinearLayout(this); titles.setOrientation(LinearLayout.VERTICAL);
+    titles.setPadding(dp(12),0,0,0);
+    title=tv("AllBot",20,ink,true); titles.addView(title);
+    titles.addView(tv("Semua AI-mu, satu aplikasi · lokal di HP ini",12,muted,false));
+    top.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+    Button theme=ghostBtn(dark?"☀":"🌙"); theme.setOnClickListener(v->{dark=!dark;store.put("dark",dark?"1":"0");palette();buildUi();refreshBots();showBot();});
+    Button gear=ghostBtn("⚙"); gear.setOnClickListener(v->settings());
+    top.addView(theme); LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);
+    gp.leftMargin=dp(8); top.addView(gear,gp); root.addView(top);
+    LinearLayout akunRow=new LinearLayout(this); akunRow.setPadding(dp(16),dp(10),dp(16),dp(2));
+    Button akun=primaryBtn("🔑  Akun AI — hubungkan Claude, ChatGPT, Gemini…");
+    akun.setOnClickListener(v->akunAi());
+    akunRow.addView(akun,new LinearLayout.LayoutParams(-1,-2)); root.addView(akunRow);
     HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
-    botBar=new LinearLayout(this); botBar.setPadding(dp(12),dp(2),dp(12),dp(8)); hs.addView(botBar); root.addView(hs);
+    botBar=new LinearLayout(this); botBar.setPadding(dp(16),dp(12),dp(16),dp(6)); hs.addView(botBar); root.addView(hs);
     scroll=new ScrollView(this); chatBox=new LinearLayout(this); chatBox.setOrientation(LinearLayout.VERTICAL);
-    chatBox.setPadding(dp(14),dp(6),dp(14),dp(14)); scroll.addView(chatBox);
+    chatBox.setPadding(dp(16),dp(4),dp(16),dp(16)); scroll.addView(chatBox);
     root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-    LinearLayout bottom=new LinearLayout(this); bottom.setPadding(dp(12),dp(8),dp(12),dp(14)); bottom.setGravity(Gravity.BOTTOM);
-    input=new EditText(this); input.setHint("Tulis pesan…"); input.setTextColor(ink); input.setHintTextColor(muted);
-    input.setBackground(round(card,20)); input.setPadding(dp(16),dp(12),dp(16),dp(12)); input.setMaxLines(5);
-    Button send=new Button(this); send.setText("Kirim"); send.setAllCaps(false); send.setTextColor(Color.WHITE);
-    send.setBackground(round(accent,20)); send.setPadding(dp(18),dp(12),dp(18),dp(12));
+    LinearLayout bottom=new LinearLayout(this); bottom.setPadding(dp(14),dp(8),dp(14),dp(16));
+    bottom.setGravity(Gravity.BOTTOM);
+    input=new EditText(this); input.setHint("Tulis pesan…"); input.setTextColor(ink);
+    input.setHintTextColor(muted); input.setTextSize(16);
+    input.setBackground(cardBg(card,24)); input.setPadding(dp(18),dp(14),dp(18),dp(14)); input.setMaxLines(5);
+    Button send=new Button(this); send.setText("➤"); send.setAllCaps(false); send.setTextColor(Color.WHITE);
+    send.setTextSize(18); send.setBackground(round(accent,999)); send.setStateListAnimator(null);
     send.setOnClickListener(v->send());
     bottom.addView(input,new LinearLayout.LayoutParams(0,-2,1));
-    LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2); sp.leftMargin=dp(8); bottom.addView(send,sp);
-    root.addView(bottom); setContentView(root); }
+    LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(52),dp(52)); sp.leftMargin=dp(10);
+    bottom.addView(send,sp); root.addView(bottom); setContentView(root); }
   void refreshBots(){ bots=store.bots(); if(botBar==null)return; botBar.removeAllViews();
-    for(Store.Bot bot:bots){ Button b=btn(bot.emoji+" "+bot.name);
-      if(current!=null&&bot.id==current.id){ b.setBackground(round(accent,16)); b.setTextColor(Color.WHITE); }
+    for(Store.Bot bot:bots){ boolean sel=current!=null&&bot.id==current.id;
+      Button b=new Button(this); b.setText(bot.emoji+"  "+bot.name); b.setAllCaps(false);
+      b.setTextSize(14); b.setTypeface(sel?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+      b.setTextColor(sel?Color.WHITE:ink); b.setBackground(sel?round(accent,999):cardBg(card,999));
+      b.setPadding(dp(16),dp(10),dp(16),dp(10)); b.setStateListAnimator(null);
       b.setOnClickListener(v->{current=bot;store.put("lastBot",""+bot.id);refreshBots();showBot();});
       b.setOnLongClickListener(v->{editBot(bot);return true;});
-      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.rightMargin=dp(8); botBar.addView(b,lp); }
-    Button add=btn("＋ Bot"); add.setOnClickListener(v->editBot(null)); botBar.addView(add); }
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.rightMargin=dp(8);
+      botBar.addView(b,lp); }
+    Button add=ghostBtn("＋ Bot"); add.setBackground(cardBg(card,999));
+    add.setOnClickListener(v->editBot(null)); botBar.addView(add); }
   void showBot(){ if(current==null||chatBox==null)return; title.setText(current.emoji+" "+current.name);
     chatBox.removeAllViews(); List<Store.Msg> ms=store.messages(current.id);
     if(ms.isEmpty()) bubble("bot","Halo, aku "+current.name+" ("+modeLabel(current.mode)+"). "+
@@ -86,7 +119,9 @@ public class MainActivity extends Activity {
       av.setPadding(dp(8),dp(6),dp(8),dp(6)); LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,-2);
       ap.rightMargin=dp(6); row.addView(av,ap); }
     TextView t=tv(text.isEmpty()?"…":text,15,me?Color.WHITE:ink,false);
-    t.setBackground(round(me?accent:card,18)); t.setPadding(dp(14),dp(10),dp(14),dp(10)); t.setTextIsSelectable(true);
+    t.setLineSpacing(0,1.25f);
+    t.setBackground(me?round(accent,20):cardBg(card,20));
+    t.setPadding(dp(15),dp(11),dp(15),dp(11)); t.setTextIsSelectable(true);
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.topMargin=dp(8);
     lp.width=(int)(getResources().getDisplayMetrics().widthPixels*0.78);
     row.addView(t,lp); chatBox.addView(row);
@@ -175,97 +210,198 @@ public class MainActivity extends Activity {
   // provider's official site (Google / email / other account). AllBot runs
   // the official CLI login behind the scenes in the local terminal; the
   // user never has to type terminal commands. Terminal is advanced-only.
-  void akunAi(){ LocalTerm term=new LocalTerm(this);
-    LinearLayout box=new LinearLayout(this);
-    box.addView(tv("Hubungkan akun AI-mu sendiri. Pilih provider, lalu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. AllBot menjalankan CLI resmi provider di HP ini di belakang layar; kamu tidak perlu melihat terminal. Semua lokal di HP ini, bukan VPS siapa pun.",13,muted,false));
-    TextView status=tv(term.ready()?"✅ Terminal lokal siap (Alpine + Node di HP ini)."
-      :term.rootfsReady()?"Terminal lokal setengah siap — lanjutkan setup."
-      :"Terminal lokal belum disiapkan. Setup sekali: unduh Alpine ~3,8 MB + Node (puluhan MB). Butuh ruang kosong ~700 MB, HP arm64.",13,ink,true);
-    status.setPadding(0,dp(14),0,dp(4)); box.addView(status);
-    if(!term.ready()){ Button setup=btn("▶ Siapkan terminal lokal");
-      setup.setTextSize(17); setup.setPadding(dp(16),dp(14),dp(16),dp(14));
-      setup.setOnClickListener(v->runProgress("Menyiapkan terminal lokal",
-        log->{ term.setup(log); },()->akunAi()));
-      box.addView(setup); }
+  // Status renders instantly from local cache; one background PRoot call
+  // refreshes every CLI at once (was up to 21 processes -> felt stuck).
+  String[] cliCache(LocalTerm.Cli c){
+    String v=store.get("cli_cache_"+c.id,"");
+    if(v.isEmpty())return null; String[] f=v.split("\\|",3);
+    return f.length>=2?f:null; }
+  void cliCachePut(String id,String[] st){
+    store.put("cli_cache_"+id,st[0]+"|"+st[1]+"|"+(st.length>2?st[2]:"")); }
+  LinearLayout screenRoot(String heading,String sub,Runnable back){
+    LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+    root.setBackgroundColor(bg);
+    LinearLayout top=new LinearLayout(this); top.setPadding(dp(14),dp(16),dp(16),dp(2));
+    top.setGravity(Gravity.CENTER_VERTICAL);
+    Button b=ghostBtn("←"); b.setOnClickListener(v->back.run()); top.addView(b);
+    LinearLayout titles=new LinearLayout(this); titles.setOrientation(LinearLayout.VERTICAL);
+    titles.setPadding(dp(12),0,0,0);
+    titles.addView(tv(heading,21,ink,true));
+    if(sub!=null)titles.addView(tv(sub,12,muted,false));
+    top.addView(titles,new LinearLayout.LayoutParams(0,-2,1)); root.addView(top);
+    return root; }
+  void akunAi(){ screen="akun"; LocalTerm term=new LocalTerm(this);
+    LinearLayout root=screenRoot("Akun AI","Login pakai akunmu sendiri · semua lokal di HP ini",
+      ()->{screen="chat";buildUi();refreshBots();showBot();});
+    ScrollView sc=new ScrollView(this);
+    LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(16),dp(10),dp(16),dp(24)); sc.addView(box);
+    root.addView(sc,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
+    box.addView(tv("Pilih provider, lalu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. CLI resmi provider jalan di HP ini di belakang layar.",13,muted,false));
+    // Terminal setup card
+    LinearLayout setupCard=cardBox();
+    LinearLayout.LayoutParams scp=new LinearLayout.LayoutParams(-1,-2); scp.topMargin=dp(14);
+    setupCard.setLayoutParams(scp);
+    LinearLayout srow=new LinearLayout(this); srow.setGravity(Gravity.CENTER_VERTICAL);
+    srow.addView(avatar("⌨",accent,18));
+    LinearLayout stx=new LinearLayout(this); stx.setOrientation(LinearLayout.VERTICAL);
+    stx.setPadding(dp(12),0,0,0);
+    stx.addView(tv("Terminal lokal",16,ink,true));
+    stx.addView(tv(term.ready()?"Siap — Linux + Node di HP ini."
+      :term.rootfsReady()?"Setengah siap — lanjutkan setup."
+      :"Sekali setup: unduh ~4 MB + Node puluhan MB. Ruang kosong ±700 MB.",12,muted,false));
+    srow.addView(stx,new LinearLayout.LayoutParams(0,-2,1));
+    srow.addView(term.ready()?pill("● Siap",green,0xFFE7F6EC):pill("Belum siap",amber,0xFFFEF3E2));
+    setupCard.addView(srow);
+    if(!term.ready()){ Button setup=primaryBtn("Siapkan terminal lokal");
+      LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(12);
+      setup.setLayoutParams(bp);
+      setup.setOnClickListener(v->progressScreen("Menyiapkan terminal lokal",term,
+        (log,prog)->term.setup(log,prog),()->akunAi()));
+      setupCard.addView(setup); }
+    box.addView(setupCard);
+    // Provider cards, instant from cache
+    java.util.Map<String,TextView> pills=new HashMap<>();
+    java.util.Map<String,Button> buttons=new HashMap<>();
     for(LocalTerm.Cli cli:LocalTerm.CLIS){
-      TextView head=tv(cli.emoji+" "+cli.label,16,ink,true);
-      head.setPadding(0,dp(18),0,dp(2)); box.addView(head);
-      box.addView(tv(cli.note,12,muted,false));
-      TextView st=tv(term.ready()?"Mengecek status…":"Siapkan terminal lokal dulu.",12,muted,false);
-      box.addView(st);
-      Button b=btn("Hubungkan "+cli.label);
-      b.setTextSize(16); b.setPadding(dp(16),dp(12),dp(16),dp(12));
-      b.setEnabled(term.ready());
-      b.setOnClickListener(v->connectCli(term,cli));
-      box.addView(b);
-      if(term.ready()) new Thread(()->{ boolean inst=term.cliInstalled(cli);
-        boolean logged=inst&&term.cliLoggedIn(cli); String ver=inst?term.cliVersion(cli):"";
-        runOnUiThread(()->{ st.setText(inst?("Terpasang"+(ver.isEmpty()?"":" "+ver)
-          +" · "+(logged?"✅ sudah login":"belum login")):"Belum terpasang");
-          b.setText(logged?"Login ulang "+cli.label:inst?"Login "+cli.label:"Pasang + login "+cli.label); });
-      }).start();
+      LinearLayout card=cardBox();
+      LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(12);
+      card.setLayoutParams(cp);
+      LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
+      row.addView(avatar(cli.label.substring(0,1),cli.color,18));
+      LinearLayout tx=new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL);
+      tx.setPadding(dp(12),0,0,0);
+      tx.addView(tv(cli.label,16,ink,true));
+      tx.addView(tv(cli.note,12,muted,false));
+      row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+      String[] cache=cliCache(cli);
+      TextView st=statusPill(term,cache); pills.put(cli.id,st); row.addView(st);
+      card.addView(row);
+      Button b=connectButton(term,cli,cache); buttons.put(cli.id,b);
+      LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(12);
+      b.setLayoutParams(bp); card.addView(b); box.addView(card);
     }
-    TextView exp=tv("Jalur lama: login langganan OAuth pihak ketiga (eksperimental, risiko suspend lebih tinggi). Jalur CLI resmi di atas lebih aman karena yang login dan jalan adalah CLI resmi provider di HP-mu.",12,muted,false);
-    exp.setPadding(0,dp(20),0,dp(4)); box.addView(exp);
-    Button old=btn("Login OAuth eksperimental…");
-    old.setOnClickListener(v->akunOAuth()); box.addView(old);
-    Button adv=btn("Terminal lokal (lanjutan, opsional)");
+    // One background refresh for all CLIs
+    if(term.ready()) new Thread(()->{ java.util.Map<String,String[]> all=term.statusAll();
+      runOnUiThread(()->{ if(!"akun".equals(screen))return;
+        for(LocalTerm.Cli cli:LocalTerm.CLIS){ String[] st=all.get(cli.id);
+          if(st==null)continue; cliCachePut(cli.id,st);
+          TextView old=pills.get(cli.id);
+          if(old!=null){ TextView np=statusPill(term,st);
+            old.setText(np.getText()); old.setTextColor(np.getCurrentTextColor());
+            old.setBackground(np.getBackground()); }
+          Button b=buttons.get(cli.id);
+          if(b!=null)b.setText(connectLabel(cli,st)); } });
+    }).start();
+    LinearLayout more=cardBox();
+    LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2); mp.topMargin=dp(18);
+    more.setLayoutParams(mp);
+    more.addView(tv("Lainnya",15,ink,true));
+    more.addView(tv("Login OAuth eksperimental risikonya lebih tinggi. Terminal mentah hanya untuk lanjutan.",12,muted,false));
+    Button old=ghostBtn("Login OAuth eksperimental…");
+    LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,-2); op.topMargin=dp(10);
+    old.setLayoutParams(op); old.setOnClickListener(v->akunOAuth()); more.addView(old);
+    Button adv=ghostBtn("Terminal lokal (lanjutan)");
+    LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2); ap.topMargin=dp(8);
+    adv.setLayoutParams(ap);
     adv.setOnClickListener(v->startActivity(new Intent(this,TerminalActivity.class)));
-    box.addView(adv);
-    new AlertDialog.Builder(this).setTitle("🔑 Akun AI").setView(dialogScroll(box))
-      .setNegativeButton("Tutup",null).show(); }
-  interface ProgressTask { void run(LocalTerm.Sink log) throws Exception; }
-  void runProgress(String title,ProgressTask task,Runnable done){
-    LinearLayout box=new LinearLayout(this);
-    TextView logView=tv("",12,ink,false); logView.setTypeface(Typeface.MONOSPACE);
-    logView.setTextIsSelectable(true); box.addView(logView);
-    AlertDialog dlg=new AlertDialog.Builder(this).setTitle(title)
-      .setView(dialogScroll(box)).setNegativeButton("Tutup",null).show();
+    more.addView(adv); box.addView(more); }
+  TextView statusPill(LocalTerm term,String[] st){
+    if(!term.ready())return pill("Butuh setup",amber,0xFFFEF3E2);
+    if(st==null)return pill("Mengecek…",muted,soft);
+    if("1".equals(st[1]))return pill("● Terhubung",green,0xFFE7F6EC);
+    if("1".equals(st[0]))return pill("Terpasang",accent,soft);
+    return pill("Belum terpasang",muted,soft); }
+  String connectLabel(LocalTerm.Cli cli,String[] st){
+    if(st!=null&&"1".equals(st[1]))return "Login ulang "+cli.label;
+    if(st!=null&&"1".equals(st[0]))return "Login "+cli.label;
+    return "Hubungkan "+cli.label+"  ·  unduh ±"+cli.sizeMb+" MB"; }
+  Button connectButton(LocalTerm term,LocalTerm.Cli cli,String[] cache){
+    boolean logged=cache!=null&&"1".equals(cache[1]);
+    Button b=logged?ghostBtn(connectLabel(cli,cache)):primaryBtn(connectLabel(cli,cache));
+    b.setEnabled(term.ready()); if(!term.ready())b.setAlpha(0.45f);
+    b.setOnClickListener(v->connectCli(term,cli)); return b; }
+  interface ProgressTask { void run(LocalTerm.Sink log,LocalTerm.Progress prog) throws Exception; }
+  // Full-screen progress: stage + percent + elapsed + cancel. Heavy work
+  // runs in background; UI never blocks or looks stuck.
+  void progressScreen(String title,LocalTerm term,ProgressTask task,Runnable done){
+    screen="progress";
+    LinearLayout root=screenRoot(title,null,()->akunAi());
+    LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(20),dp(18),dp(20),dp(20));
+    TextView stage=tv("Memulai…",17,ink,true); box.addView(stage);
+    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+    bar.setMax(100); bar.setProgress(2);
+    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(10));
+    bp.topMargin=dp(16); bar.setLayoutParams(bp); box.addView(bar);
+    LinearLayout meta=new LinearLayout(this); meta.setPadding(0,dp(8),0,0);
+    TextView pct=tv("2%",14,accent,true); meta.addView(pct,new LinearLayout.LayoutParams(0,-2,1));
+    TextView elapsed=tv("0 dtk",13,muted,false); meta.addView(elapsed); box.addView(meta);
+    TextView logView=tv("",11,muted,false); logView.setTypeface(Typeface.MONOSPACE);
+    logView.setPadding(0,dp(16),0,0); logView.setMaxLines(8);
+    logView.setEllipsize(android.text.TextUtils.TruncateAt.START); box.addView(logView);
+    Button cancel=ghostBtn("Batalkan");
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.topMargin=dp(20);
+    cancel.setLayoutParams(cp); box.addView(cancel);
+    root.addView(box,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
+    long t0=System.currentTimeMillis(); boolean[] running={true};
+    android.os.Handler h=new android.os.Handler(getMainLooper());
+    Runnable tick=new Runnable(){ public void run(){ if(!running[0])return;
+      long sec=(System.currentTimeMillis()-t0)/1000;
+      elapsed.setText(sec<60?sec+" dtk":(sec/60)+" mnt "+(sec%60)+" dtk");
+      h.postDelayed(this,1000); } };
+    h.post(tick);
+    cancel.setOnClickListener(v->{ running[0]=false; if(term!=null)term.cancelCurrent();
+      toast("Dibatalkan"); akunAi(); });
     StringBuilder acc=new StringBuilder();
-    new Thread(()->{ try{ task.run(t->{ acc.append(t);
-        runOnUiThread(()->logView.setText(acc.toString())); });
+    LocalTerm.Sink sink=t->{ acc.append(t); String all=acc.toString();
+      String tail=all.length()>1200?all.substring(all.length()-1200):all;
+      runOnUiThread(()->logView.setText(tail)); };
+    LocalTerm.Progress prog=(st,p)->runOnUiThread(()->{ stage.setText(st);
+      if(p>=0){ bar.setIndeterminate(false); bar.setProgress(p); pct.setText(p+"%"); }
+      else { bar.setIndeterminate(true); pct.setText("…"); } });
+    new Thread(()->{ try{ task.run(sink,prog); running[0]=false;
         runOnUiThread(()->{ toast("✅ Selesai"); if(done!=null)done.run(); });
-      }catch(Exception e){ acc.append("\n⚠️ ").append(e.getMessage());
-        runOnUiThread(()->logView.setText(acc.toString())); } }).start(); }
+      }catch(Exception e){ running[0]=false;
+        runOnUiThread(()->{ stage.setText("⚠️ "+e.getMessage());
+          bar.setIndeterminate(false); cancel.setText("Kembali"); }); } }).start(); }
   void connectCli(LocalTerm term,LocalTerm.Cli cli){
+    String[] cache=cliCache(cli);
+    boolean installed=cache!=null&&"1".equals(cache[0]);
+    if(installed){ loginCli(term,cli); return; } // already installed: straight to login
     new AlertDialog.Builder(this).setTitle("Hubungkan "+cli.label)
-      .setMessage("AllBot akan memasang CLI resmi "+cli.label+" di HP ini (bila belum ada), lalu membuka login resminya. Kamu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. Tidak perlu mengetik perintah terminal.\n\nJalur ini lebih aman daripada token OAuth pihak ketiga karena yang login dan berjalan adalah CLI resmi provider di perangkatmu sendiri. Tetap ikuti ketentuan provider.")
-      .setPositiveButton("Lanjut login", (d,w)->loginCli(term,cli))
+      .setMessage("CLI resmi "+cli.label+" belum terpasang di HP ini.\n\nUnduhan ±"+cli.sizeMb+" MB, sekali saja. Di koneksi cepat sekitar 1–3 menit, di koneksi lambat bisa lebih lama. Sesudah terpasang, login resmi "+cli.label+" langsung dibuka — via Google, email, atau akun lain.\n\nSemua lokal di HP ini.")
+      .setPositiveButton("Unduh & login", (d,w)->loginCli(term,cli))
       .setNegativeButton("Batal",null).show(); }
   void loginCli(LocalTerm term,LocalTerm.Cli cli){
-    LinearLayout box=new LinearLayout(this);
-    TextView hint=tv("Menyiapkan login "+cli.label+"…",14,ink,true); box.addView(hint);
-    TextView logView=tv("",12,muted,false); logView.setTypeface(Typeface.MONOSPACE);
-    logView.setTextIsSelectable(true); box.addView(logView);
-    AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Login "+cli.label)
-      .setView(dialogScroll(box)).setNegativeButton("Tutup",null).show();
-    StringBuilder acc=new StringBuilder(); boolean[] opened={false};
-    LocalTerm.Sink sink=t->{ acc.append(t); String all=acc.toString();
-      runOnUiThread(()->logView.setText(all));
-      // Open the official provider login page as soon as the CLI prints it.
-      java.util.regex.Matcher m=java.util.regex.Pattern
-        .compile("https://[^\\s\"'<>]+").matcher(all);
-      String url=null; while(m.find()) url=m.group();
-      if(url!=null&&!opened[0]&&(url.contains("auth")||url.contains("login")
-          ||url.contains("oauth")||url.contains("device")||url.contains("claude")
-          ||url.contains("google")||url.contains("github")||url.contains("openai")
-          ||url.contains("chatgpt")||url.contains("x.ai")||url.contains("meta"))){
-        opened[0]=true; String open=url;
-        runOnUiThread(()->{ hint.setText("Selesaikan login di browser resmi provider, lalu kembali ke AllBot.");
-          try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(open))); }
-          catch(Exception e){ toast("Tidak ada browser"); } }); }
-    };
-    new Thread(()->{ try{
-        if(!term.cliInstalled(cli)){ sink.onChunk("Memasang CLI resmi "+cli.label+" di HP ini…\n");
-          int rc=term.runShell(cli.install,null,sink,20*60_000);
-          if(rc!=0) throw new Exception("Pemasangan "+cli.label+" gagal (kode "+rc+"). Lihat log."); }
-        sink.onChunk("\nMembuka login resmi "+cli.label+"…\n");
-        int rc=term.runShell(cli.login,null,sink,10*60_000);
-        boolean logged=term.cliLoggedIn(cli);
-        runOnUiThread(()->{ hint.setText(logged?"✅ "+cli.label+" terhubung di HP ini."
-          :"Login selesai dijalankan (kode "+rc+"). Bila browser masih terbuka, selesaikan di sana lalu cek status di Akun AI.");
-          toast(logged?"✅ "+cli.label+" terhubung":"Cek status "+cli.label+" di Akun AI"); });
-      }catch(Exception e){ runOnUiThread(()->hint.setText("⚠️ "+e.getMessage())); } }).start(); }
+    String[] cache=cliCache(cli);
+    boolean installed=cache!=null&&"1".equals(cache[0]);
+    progressScreen(installed?"Login "+cli.label:"Hubungkan "+cli.label,term,(log,prog)->{
+      if(!installed){ term.installCli(cli,log,prog);
+        cliCachePut(cli.id,new String[]{"1","0",""}); }
+      prog.on("Membuka login resmi "+cli.label,-1);
+      log.onChunk("\nMembuka login resmi "+cli.label+"…\n");
+      boolean[] opened={false}; StringBuilder acc=new StringBuilder();
+      LocalTerm.Sink sink=t->{ log.onChunk(t); acc.append(t); String all=acc.toString();
+        java.util.regex.Matcher m=java.util.regex.Pattern
+          .compile("https://[^\\s\"'<>]+").matcher(all);
+        String url=null; while(m.find()) url=m.group();
+        if(url!=null&&!opened[0]&&(url.contains("auth")||url.contains("login")
+            ||url.contains("oauth")||url.contains("device")||url.contains("claude")
+            ||url.contains("google")||url.contains("github")||url.contains("openai")
+            ||url.contains("chatgpt")||url.contains("x.ai")||url.contains("meta"))){
+          opened[0]=true; String open=url;
+          runOnUiThread(()->{ prog.on("Selesaikan login di browser resmi, lalu kembali",-1);
+            try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(open))); }
+            catch(Exception e){ toast("Tidak ada browser"); } }); } };
+      int rc=term.runShell(cli.login,null,sink,10*60_000);
+      prog.on("Memeriksa status login",90);
+      String[] st=term.statusAll().get(cli.id);
+      if(st!=null)cliCachePut(cli.id,st);
+      boolean logged=st!=null&&"1".equals(st[1]);
+      prog.on(logged?"✅ "+cli.label+" terhubung":"Login dijalankan (kode "+rc+")",100);
+      if(!logged)throw new Exception("Login belum terdeteksi. Bila browser masih terbuka, selesaikan di sana, lalu cek lagi di Akun AI.");
+    },()->akunAi()); }
   void akunOAuth(){ LinearLayout box=new LinearLayout(this);
     box.addView(tv("⚠️ Eksperimental: token langganan dipakai aplikasi pihak ketiga. Risiko dibatasi/disuspend lebih tinggi daripada jalur CLI resmi. Token tersimpan terenkripsi di HP ini saja.",13,muted,false));
     for(SubAuth.Provider pr:SubAuth.PROVIDERS){

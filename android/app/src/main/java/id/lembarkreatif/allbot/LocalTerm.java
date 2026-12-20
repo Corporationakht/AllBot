@@ -17,10 +17,14 @@ import java.util.zip.GZIPInputStream;
  */
 public class LocalTerm {
   public interface Sink { void onChunk(String t); }
+  public interface Progress { void on(String stage,int pct); }
+  volatile Process currentProc;
+  public void cancelCurrent(){ Process p=currentProc; if(p!=null) p.destroyForcibly(); }
   public static class Cli {
     public final String id,label,emoji,bin,install,login,note;
-    Cli(String i,String l,String e,String b,String ins,String log,String n){
-      id=i;label=l;emoji=e;bin=b;install=ins;login=log;note=n; }
+    public final int color,sizeMb;
+    Cli(String i,String l,String e,String b,String ins,String log,String n,int col,int mb){
+      id=i;label=l;emoji=e;bin=b;install=ins;login=log;note=n;color=col;sizeMb=mb; }
     public String[] headless(String prompt,String model){
       switch(id){
         case "claude": return model.isEmpty()
@@ -40,26 +44,26 @@ public class LocalTerm {
   }
   public static final Cli[] CLIS={
     new Cli("claude","Claude Code","🟠","claude",
-      "npm install -g @anthropic-ai/claude-code","claude",
-      "Login langganan Claude Pro/Max/Ultra di browser resmi Anthropic. Alpine arm64-musl didukung resmi; unduhan besar (~400 MB terpasang)."),
+      "npm install -g --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code","claude",
+      "Login langganan Claude Pro/Max/Ultra di browser resmi Anthropic.",0xFFD97757,400),
     new Cli("codex","Codex (ChatGPT)","🟢","codex",
-      "npm install -g @openai/codex","codex login --device-auth",
-      "Login ChatGPT resmi OpenAI pakai kode perangkat. Binary musl arm64; unduhan ~140-165 MB."),
+      "npm install -g --no-audit --no-fund --loglevel=error @openai/codex","codex login --device-auth",
+      "Login ChatGPT resmi OpenAI pakai kode perangkat.",0xFF10A37F,150),
     new Cli("antigravity","Gemini / Antigravity","🔵","agy",
       "curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh && bash /tmp/agy-install.sh","agy",
-      "Login Google resmi. Ada build arm64-musl, tapi installer di Alpine belum terverifikasi; unduhan ~110 MB."),
+      "Login Google resmi untuk Gemini.",0xFF4285F4,110),
     new Cli("gemini","Gemini CLI","💎","gemini",
-      "npm install -g @google/gemini-cli","gemini",
-      "Untuk akun Code Assist / API berbayar. Langganan konsumen pindah ke Antigravity. ~105 MB terpasang."),
+      "npm install -g --no-audit --no-fund --loglevel=error @google/gemini-cli","gemini",
+      "Untuk akun Code Assist / API berbayar. Langganan konsumen pindah ke Antigravity.",0xFF8E75B2,105),
     new Cli("copilot","GitHub Copilot","🐙","copilot",
-      "npm install -g @github/copilot","copilot login --device-code",
-      "Login GitHub resmi pakai kode perangkat. Paket musl arm64 tersedia via npm."),
+      "npm install -g --no-audit --no-fund --loglevel=error @github/copilot","copilot login --device-code",
+      "Login GitHub resmi pakai kode perangkat.",0xFF24292F,170),
     new Cli("grok","Grok Build","⚫","grok",
       "curl -fsSL https://x.ai/cli/unified/install.sh -o /tmp/grok-install.sh && bash /tmp/grok-install.sh","grok login --device-auth",
-      "⚠️ Grok resmi butuh glibc, Alpine/musl tidak didukung — kemungkinan gagal di terminal lokal ini."),
+      "⚠️ Grok resmi butuh glibc; kemungkinan gagal di Alpine.",0xFF000000,120),
     new Cli("muse","Muse","🟣","muse",
       "curl -fsSL https://dev.meta.ai/install.sh -o /tmp/muse-install.sh && bash /tmp/muse-install.sh","muse",
-      "⚠️ Sandbox Muse butuh build non-musl; di Alpine bisa gagal. Eksperimental."),
+      "⚠️ Eksperimental; sandbox Muse bisa gagal di Alpine.",0xFF0082FB,120),
   };
   public static Cli byId(String id){ for(Cli c:CLIS) if(c.id.equals(id))return c; return null; }
 
@@ -83,33 +87,39 @@ public class LocalTerm {
   public boolean prootBundled(){ return new File(nativeDir(),"libproot.so").exists(); }
 
   /** Setup wizard step 1: download + verify + extract Alpine, then apk add Node etc. */
-  public void setup(Sink log) throws Exception {
+  public void setup(Sink log) throws Exception { setup(log,null); }
+  public void setup(Sink log,Progress prog) throws Exception {
     if(!supported()) throw new Exception("Terminal lokal AllBot saat ini hanya untuk HP arm64 (arm64-v8a). HP ini: "
       +Arrays.toString(Build.SUPPORTED_ABIS));
     if(!prootBundled()) throw new Exception("Binary PRoot tidak ada di APK ini (nativeLibraryDir kosong).");
     long free=freeBytes();
     if(free>0&&free<700L*1024*1024) throw new Exception("Ruang kosong kurang dari ~700 MB. Kosongkan ruang dulu, lalu coba lagi.");
+    if(ready()){ if(prog!=null)prog.on("Terminal lokal sudah siap",100); log.onChunk("Terminal lokal sudah siap, tidak ada yang diunduh.\n"); return; }
     if(!rootfsReady()){
+      if(prog!=null)prog.on("Mengunduh Alpine Linux (~3,8 MB)",5);
       log.onChunk("Mengunduh Alpine Linux "+ALPINE_VER+" arm64 (~3,8 MB) dari dl-cdn.alpinelinux.org…\n");
       File dl=new File(base(),"downloads"); dl.mkdirs();
       File tar=new File(dl,"alpine-minirootfs.tar.gz");
-      download(ALPINE_URL,tar,log);
+      download(ALPINE_URL,tar,log,prog);
       String sha=sha256(tar);
       if(!ALPINE_SHA256.equals(sha)){ tar.delete();
         throw new Exception("Checksum Alpine tidak cocok, unduhan dibuang. Coba lagi dengan koneksi stabil."); }
+      if(prog!=null)prog.on("Mengekstrak Linux lokal",35);
       log.onChunk("Checksum SHA-256 cocok. Mengekstrak rootfs ke penyimpanan aplikasi…\n");
       rootfs().mkdirs(); extractTarGz(tar,rootfs()); tar.delete();
       writeFile(new File(rootfs(),"etc/resolv.conf"),"nameserver 1.1.1.1\nnameserver 8.8.8.8\n");
       home().mkdirs();
     } else log.onChunk("Rootfs Alpine sudah ada.\n");
+    if(prog!=null)prog.on("Memasang Node.js & alat (puluhan MB, sekali saja)",50);
     log.onChunk("Memasang Node.js, npm, git, bash, curl di Alpine (unduhan puluhan MB, sekali saja)…\n");
     int rc=runShell("apk update && apk add --no-cache nodejs npm git bash curl ca-certificates openssh-client ripgrep bubblewrap libssl3 libcrypto3 libgcc",
       null,log,15*60_000);
     if(rc!=0) throw new Exception("apk add gagal (kode "+rc+"). Lihat log di atas, periksa koneksi, lalu ulangi setup.");
+    if(prog!=null)prog.on("Terminal lokal siap",100);
     log.onChunk("\n✅ Terminal lokal siap. Node: ");
     runShell("node --version && npm --version && uname -m",null,log,60_000);
   }
-  void download(String url,File out,Sink log) throws Exception {
+  void download(String url,File out,Sink log,Progress prog) throws Exception {
     HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
     c.setConnectTimeout(20000); c.setReadTimeout(120000);
     c.setRequestProperty("User-Agent","AllBot-Android");
@@ -119,7 +129,8 @@ public class LocalTerm {
       byte[] buf=new byte[65536]; int n;
       while((n=in.read(buf))>0){ o.write(buf,0,n); done+=n;
         if(total>0){ int pct=(int)(done*100/total);
-          if(pct>=lastPct+25){ lastPct=pct; log.onChunk("  "+pct+"% ("+(done/1024)+" KB)\n"); } } }
+          if(pct>lastPct){ lastPct=pct; if(prog!=null)prog.on("Mengunduh Alpine Linux",5+pct*25/100);
+            if(pct%25==0)log.onChunk("  "+pct+"% ("+(done/1024)+" KB)\n"); } } }
     }
   }
   static String sha256(File f) throws Exception {
@@ -221,7 +232,7 @@ public class LocalTerm {
   }
   public int run(File workDir,String[] guest,String stdin,Sink sink,long timeoutMs) throws Exception {
     if(!rootfsReady()) throw new Exception("Terminal lokal belum disiapkan. Buka Akun AI → Siapkan terminal lokal dulu.");
-    Process p=builder(workDir,guest).start();
+    Process p=builder(workDir,guest).start(); currentProc=p;
     Thread feeder=new Thread(()->{ try(OutputStream o=p.getOutputStream()){
       if(stdin!=null) o.write(stdin.getBytes(StandardCharsets.UTF_8)); }catch(Exception ignored){} });
     feeder.setDaemon(true); feeder.start();
@@ -233,6 +244,7 @@ public class LocalTerm {
     }catch(Exception ignored){} });
     reader.setDaemon(true); reader.start();
     boolean done=p.waitFor(timeoutMs,java.util.concurrent.TimeUnit.MILLISECONDS);
+    if(currentProc==p)currentProc=null;
     if(!done){ p.destroyForcibly(); throw new Exception("Perintah lokal melewati batas waktu dan dihentikan."); }
     reader.join(3000);
     return p.exitValue();
@@ -269,6 +281,43 @@ public class LocalTerm {
       default: check="false";
     }
     try{ return runShell(check,null,null,20_000)==0; }catch(Exception e){ return false; }
+  }
+  /** One PRoot call for every CLI status (was up to 21 processes). */
+  public Map<String,String[]> statusAll(){
+    Map<String,String[]> out=new HashMap<>();
+    if(!ready())return out;
+    StringBuilder sh=new StringBuilder();
+    for(Cli c:CLIS){
+      String login;
+      switch(c.id){
+        case "claude": login="[ -f ~/.claude/.credentials.json ] || [ -f ~/.claude.json ]"; break;
+        case "codex": login="[ -f ~/.codex/auth.json ]"; break;
+        case "antigravity": login="ls ~/.gemini ~/.config/antigravity ~/.antigravity >/dev/null 2>&1"; break;
+        case "gemini": login="[ -f ~/.gemini/oauth_creds.json ]"; break;
+        case "copilot": login="ls ~/.config/github-copilot ~/.copilot >/dev/null 2>&1"; break;
+        case "grok": login="[ -f ~/.grok/auth.json ] || ls ~/.config/grok >/dev/null 2>&1"; break;
+        default: login="false";
+      }
+      sh.append("if command -v ").append(c.bin).append(" >/dev/null 2>&1; then v=$(")
+        .append(c.bin).append(" --version 2>/dev/null | head -1); if ").append(login)
+        .append("; then l=1; else l=0; fi; echo \"").append(c.id)
+        .append("|1|$l|$v\"; else echo \"").append(c.id).append("|0|0|\"; fi;\n");
+    }
+    try{ StringBuilder sb=new StringBuilder();
+      runShell(sh.toString(),null,t->sb.append(t),60_000);
+      for(String line:sb.toString().split("\n")){
+        String[] f=line.trim().split("\\|",4);
+        if(f.length>=3&&byId(f[0])!=null)
+          out.put(f[0],new String[]{f[1],f[2],f.length>3?f[3]:""});
+      }
+    }catch(Exception ignored){}
+    return out;
+  }
+  public void installCli(Cli cli,Sink log,Progress prog) throws Exception {
+    if(prog!=null)prog.on("Mengunduh & memasang "+cli.label+" (~"+cli.sizeMb+" MB)",10);
+    int rc=runShell(cli.install,null,log,20*60_000);
+    if(rc!=0)throw new Exception("Pemasangan "+cli.label+" gagal (kode "+rc+"). Periksa koneksi lalu coba lagi.");
+    if(prog!=null)prog.on(cli.label+" terpasang",70);
   }
   public File botWorkspace(long botId){
     File f=new File(ctx.getFilesDir(),"bots/"+botId+"/workspace"); f.mkdirs(); return f;

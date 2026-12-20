@@ -406,6 +406,7 @@ async function openBotForm(bot = null) {
   $("#bfRole").value = bot?.role || "";
   $("#bfModel").value = bot?.model || "";
   $("#bfWorkspace").value = bot?.workspace || "";
+  $("#bfFallbacks").value = (bot?.fallbacks || []).join(", ");
   $("#botFormError").textContent = "";
   await fillEngineOptions(bot?.engine || "claude-code");
   $("#botFormDialog").showModal();
@@ -421,6 +422,8 @@ $("#botForm").onsubmit = async (ev) => {
     icon: $("#bfIcon").value,
     role: $("#bfRole").value.trim(), engine: $("#bfEngine").value,
     model: $("#bfModel").value.trim(), workspace: $("#bfWorkspace").value.trim(),
+    fallbacks: $("#bfFallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),
+    skills: editingBot?.skills || [],
   };
   const res = await api(editingBot ? `/api/bots/${editingBot.id}` : "/api/bots", {
     method: editingBot ? "PATCH" : "POST", body: JSON.stringify(body),

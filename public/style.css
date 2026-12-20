@@ -192,3 +192,5 @@ kbd{background:var(--panel-2);border:1px solid var(--line);border-bottom-width:2
 .wide-sheet{width:min(760px,94vw)}
 .check{display:flex;gap:6px;align-items:center;font-size:13px;margin:6px 0}
 #gMsgs{display:grid;gap:8px;max-height:50vh;overflow:auto;margin-bottom:10px}
+
+.tool-out{white-space:pre-wrap;word-break:break-word;background:var(--panel-2,#f4f4f8);border:1px solid var(--line);border-radius:12px;padding:12px;max-height:320px;overflow:auto;font-size:12.5px}

@@ -10,7 +10,9 @@ export function createStore(options = {}) {
   const dir = options.dataDir || process.env.ALLBOT_DATA_DIR || join(ROOT, "data");
   const file = join(dir, "allbot-store.json");
   let data = { memory: [], schedules: [], notifications: [], groups: [],
-    approvals: [], usage: [], devices: [], settings: { autoPickEngine: false, quotas: {} } };
+    approvals: [], usage: [], devices: [], connectors: {}, audit: [], pushSubs: [],
+    onboarding: { done: false, step: 0 }, fallbackLog: [],
+    settings: { autoPickEngine: false, quotas: {} } };
   if (existsSync(file)) {
     try { data = { ...data, ...JSON.parse(readFileSync(file, "utf8")) }; } catch {}
   }

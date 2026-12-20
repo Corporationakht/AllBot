@@ -6,9 +6,12 @@ import { loadConfig, saveConfig, botFromInput, ROOT } from "./config.mjs";
 import { ENGINES, getEngine } from "./engines.mjs";
 import { runBot, buildPrompt, checkEngine } from "./runner.mjs";
 import { runChiefTurn } from "./delegate.mjs";
-import { readHistory, appendHistory, searchHistory } from "./history.mjs";
+import { readHistory, appendHistory, searchHistory, writeHistory } from "./history.mjs";
 import { createStore, TEMPLATES, needsApproval, nextRun, usageSummary, pickChiefBot, id, now } from "./store.mjs";
 import { loadAuthConfig, publicAuthConfig, createAuthenticator, AuthError } from "./auth.mjs";
+import { publicConnectors, connectorDef, runConnector, googleAuthUrl, googleExchangeCode,
+  browseUrl, submitForm, SAFE_COMMANDS, runComputer, loadSkills, skillPrompt,
+  exportBackup, importBackup, runWithFallback, vapidConfig, sendWebPush, checkUpdate } from "./platform.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
@@ -36,17 +39,28 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
     store.data.usage = store.data.usage.slice(-1000);
     store.save();
   };
+  const skills = loadSkills();
+  const audit = (kind, detail) => {
+    store.data.audit.unshift({ id: id("aud"), at: now(), kind, detail: String(detail).slice(0, 500) });
+    store.data.audit = store.data.audit.slice(0, 500); store.save();
+  };
   const runTracked = async (bot, prompt, opts = {}) => {
-    const text = await runBot(bot, prompt, {
-      timeoutMs: config.timeoutMs, maxOutputBytes: config.maxOutputBytes,
-      onChunk: opts.onChunk });
-    recordUsage(bot, prompt, text);
+    const full = prompt + skillPrompt(bot, skills);
+    const { text, engine } = await runWithFallback(bot, full,
+      (b, pr) => runBot(b, pr, { timeoutMs: config.timeoutMs,
+        maxOutputBytes: config.maxOutputBytes, onChunk: opts.onChunk }),
+      (entry) => { store.data.fallbackLog.unshift(entry);
+        store.data.fallbackLog = store.data.fallbackLog.slice(0, 100); store.save();
+        audit("fallback", `${bot.id}: ${entry.from} failed (${entry.error})`); });
+    if (engine !== bot.engine) audit("fallback-used", `${bot.id} answered via ${engine}`);
+    recordUsage({ ...bot, engine }, prompt, text);
     return text;
   };
   const notify = (title, body, botId) => {
     store.data.notifications.unshift({ id: id("ntf"), at: now(), title, body, botId, read: false });
     store.data.notifications = store.data.notifications.slice(0, 100);
     store.save();
+    sendWebPush(store, title, body, options.fetchImpl || fetch, options.env || process.env).catch(() => {});
   };
   async function runSchedule(schedule) {
     const bot = config.bots.find((b) => b.id === schedule.botId) || config.bots[0];
@@ -307,6 +321,141 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, usageSummary(store));
       }
 
+
+      // ---- connectors, browser, computer, skills, backup, push, onboarding, release ----
+      const approveGate = (kind, detail, approved) => {
+        if (approved) { audit(kind, detail); return null; }
+        const a = { id: id("apr"), botId: "chief", action: `${kind}: ${detail}`, status: "pending", at: now() };
+        store.data.approvals.unshift(a); store.save();
+        notify("Approval needed", a.action, "chief");
+        return a;
+      };
+      if (url.pathname === "/api/connectors" && req.method === "GET") return send(200, publicConnectors(store));
+      const conn = url.pathname.match(/^\/api\/connectors\/([a-z]+)(?:\/(run|oauth-url|oauth-code))?$/);
+      if (conn) {
+        const def = connectorDef(conn[1]);
+        if (!def) return send(404, { error: "connector not found" });
+        if (!conn[2] && req.method === "POST") {
+          const b = await readJson();
+          const fields = {};
+          for (const f of def.fields) if (b.fields?.[f]) fields[f] = String(b.fields[f]);
+          store.data.connectors[def.id] = { fields, connectedAt: now() };
+          store.save(); audit("connector-connect", def.id);
+          return send(200, publicConnectors(store).find((c) => c.id === def.id));
+        }
+        if (!conn[2] && req.method === "DELETE") {
+          delete store.data.connectors[def.id]; store.save();
+          audit("connector-disconnect", def.id);
+          return send(200, { ok: true });
+        }
+        if (conn[2] === "oauth-url" && req.method === "POST") {
+          const b = await readJson();
+          const f = store.data.connectors[def.id]?.fields || {};
+          if (!f.clientId) return send(400, { error: "Save Google clientId first" });
+          return send(200, { url: googleAuthUrl({ clientId: f.clientId, redirectUri: b.redirectUri }) });
+        }
+        if (conn[2] === "oauth-code" && req.method === "POST") {
+          const b = await readJson();
+          try {
+            const tok = await googleExchangeCode(store.data.connectors[def.id].fields, b.code,
+              b.redirectUri, options.fetchImpl || fetch);
+            Object.assign(store.data.connectors[def.id].fields,
+              { accessToken: tok.access_token, refreshToken: tok.refresh_token });
+            store.data.connectors[def.id].connectedAt = now(); store.save();
+            return send(200, { ok: true });
+          } catch (e) { return send(400, { error: e.message }); }
+        }
+        if (conn[2] === "run" && req.method === "POST") {
+          const b = await readJson();
+          if (def.sensitive.includes(b.action)) {
+            const a = approveGate(`connector:${def.id}:${b.action}`,
+              JSON.stringify(b.params || {}).slice(0, 200), b.approved);
+            if (a) return send(202, { approvalRequired: true, approval: a });
+          }
+          try {
+            const result = await runConnector(store, def.id, b.action, b.params || {},
+              options.fetchImpl || fetch);
+            audit(`connector:${def.id}:${b.action}`, "ok");
+            return send(200, { ok: true, result });
+          } catch (e) { return send(400, { error: e.message }); }
+        }
+      }
+      if (url.pathname === "/api/browser/open" && req.method === "POST") {
+        const b = await readJson();
+        try { return send(200, await browseUrl(b.url, options.fetchImpl || fetch)); }
+        catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/browser/form" && req.method === "POST") {
+        const b = await readJson();
+        const a = approveGate("browser-form", b.action, b.approved);
+        if (a) return send(202, { approvalRequired: true, approval: a });
+        try { return send(200, await submitForm(b, options.fetchImpl || fetch)); }
+        catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/computer/commands") return send(200,
+        Object.entries(SAFE_COMMANDS).map(([name, d]) => ({ name, label: d.label })));
+      if (url.pathname === "/api/computer/run" && req.method === "POST") {
+        const b = await readJson();
+        const a = approveGate("computer", b.command, b.approved);
+        if (a) return send(202, { approvalRequired: true, approval: a });
+        try {
+          const bot = config.bots.find((x) => x.id === b.botId) || config.bots[0];
+          return send(200, runComputer(b.command, { cwd: workspaceDir(bot), approved: true }));
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/audit") return send(200, store.data.audit);
+      if (url.pathname === "/api/skills" && req.method === "GET") return send(200,
+        skills.map(({ prompt, ...rest }) => rest));
+      const skillBot = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/skills$/);
+      if (skillBot && req.method === "POST") {
+        const bot = config.bots.find((b) => b.id === skillBot[1]);
+        if (!bot) return send(404, { error: "bot not found" });
+        const b = await readJson();
+        bot.skills = (b.skills || []).filter((x) => skills.some((s) => s.id === x));
+        saveConfig(config, options);
+        return send(200, publicBot(bot));
+      }
+      if (url.pathname === "/api/backup/export" && req.method === "GET") {
+        const histories = {};
+        for (const b of config.bots) histories[b.id] = readHistory(b.id, options);
+        return send(200, exportBackup({ config, store, histories }));
+      }
+      if (url.pathname === "/api/backup/import" && req.method === "POST") {
+        try {
+          const data = importBackup(await readJson(5 * 1024 * 1024));
+          if (data.bots.length) { config.bots = data.bots; saveConfig(config, options); }
+          store.data.memory = data.memory; store.data.schedules = data.schedules;
+          store.data.groups = data.groups; store.data.settings = { ...store.data.settings, ...data.settings };
+          store.save();
+          for (const [botId, h] of Object.entries(data.histories)) writeHistory(botId, h, options);
+          audit("backup-import", `${data.bots.length} bots`);
+          return send(200, { ok: true, bots: config.bots.length });
+        } catch (e) { return send(400, { error: e.message }); }
+      }
+      if (url.pathname === "/api/push/config") return send(200,
+        { vapidPublicKey: vapidConfig(options.env || process.env).publicKey || null,
+          subscriptions: (store.data.pushSubs || []).length });
+      if (url.pathname === "/api/push/subscribe" && req.method === "POST") {
+        const sub = await readJson();
+        if (!sub.endpoint) return send(400, { error: "endpoint required" });
+        store.data.pushSubs = [...(store.data.pushSubs || []).filter((s) => s.endpoint !== sub.endpoint), sub];
+        store.save();
+        return send(201, { ok: true });
+      }
+      if (url.pathname === "/api/push/test" && req.method === "POST") {
+        notify("AllBot test", "Notifications are working.", "chief");
+        return send(200, await sendWebPush(store, "AllBot test", "Notifications are working.",
+          options.fetchImpl || fetch, options.env || process.env));
+      }
+      if (url.pathname === "/api/onboarding" && req.method === "GET") return send(200, store.data.onboarding);
+      if (url.pathname === "/api/onboarding" && req.method === "POST") {
+        Object.assign(store.data.onboarding, await readJson()); store.save();
+        return send(200, store.data.onboarding);
+      }
+      if (url.pathname === "/api/fallbacks") return send(200, store.data.fallbackLog);
+      if (url.pathname === "/api/update-check") return send(200,
+        await checkUpdate(options.version || "0.2.0", options.fetchImpl || fetch));
+
       // ---- chat ----
       const m = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/(messages|chat)$/);
       if (m) {
@@ -345,6 +494,34 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
             line({ type: "error", error: "Action not approved." });
             return res.end();
           }
+        }
+        const tool = message.match(/^\/(browse|computer|connector)\s+(.+)$/s);
+        if (tool) {
+          appendHistory(bot.id, { from: "user", text: message }, options);
+          try {
+            let out;
+            if (tool[1] === "browse") {
+              const page = await browseUrl(tool[2].trim(), options.fetchImpl || fetch);
+              out = `**${page.title || page.url}**\n\n${page.text.slice(0, 3000)}`;
+            } else if (tool[1] === "computer") {
+              const a = approveGate("computer", tool[2].trim(), body.approved);
+              if (a) { line({ type: "approval-required", approval: a }); return res.end(); }
+              out = runComputer(tool[2].trim(), { cwd: workspaceDir(bot), approved: true }).output;
+            } else {
+              const [cid, action, ...rest] = tool[2].trim().split(/\s+/);
+              const def = connectorDef(cid);
+              if (def?.sensitive.includes(action)) {
+                const a = approveGate(`connector:${cid}:${action}`, rest.join(" "), body.approved);
+                if (a) { line({ type: "approval-required", approval: a }); return res.end(); }
+              }
+              const params = rest.length ? JSON.parse(rest.join(" ")) : {};
+              out = JSON.stringify(await runConnector(store, cid, action, params,
+                options.fetchImpl || fetch), null, 2).slice(0, 6000);
+            }
+            appendHistory(bot.id, { from: "bot", text: out }, options);
+            line({ type: "done", text: out });
+          } catch (e) { line({ type: "error", error: e.message }); }
+          return res.end();
         }
         const history = readHistory(bot.id, options);
         appendHistory(bot.id, { from: "user", text: message, attachments }, options);

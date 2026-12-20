@@ -86,6 +86,10 @@ export function botFromInput(input, existing = {}) {
     role: String(input.role ?? existing.role ?? "").trim(),
     workspace: String(input.workspace ?? existing.workspace ?? `data/workspaces/${id}`).trim(),
   };
+  bot.fallbacks = Array.isArray(input.fallbacks ?? existing.fallbacks)
+    ? (input.fallbacks ?? existing.fallbacks).filter((e) => getEngine(e)) : [];
+  bot.skills = Array.isArray(input.skills ?? existing.skills)
+    ? (input.skills ?? existing.skills).map(String) : [];
   const model = String(input.model ?? existing.model ?? "").trim();
   if (model) bot.model = model; else delete bot.model;
   const engine = getEngine(bot.engine);

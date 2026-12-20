@@ -1,0 +1,179 @@
+/* AllBot platform: connectors, browser, computer, skills, onboarding,
+   push, backup, fallback, update check. Uses helpers from features.js. */
+const PJ = (path, opts={}) => j(path, opts);
+const pre = (x) => `<pre class="tool-out">${escF(typeof x==="string"?x:JSON.stringify(x,null,2))}</pre>`;
+async function confirmRun(title, fn){
+  try { return await fn(false); }
+  catch(e){ throw e; }
+}
+async function gated(path, payload){
+  let r = await PJ(path,{method:"POST",body:JSON.stringify(payload)});
+  if(r.approvalRequired){
+    if(!confirm(`Approve this action?\n\n${r.approval.action}`)) throw new Error("Cancelled");
+    await PJ(`/api/approvals/${r.approval.id}/decide`,{method:"POST",body:JSON.stringify({decision:"approved"})});
+    r = await PJ(path,{method:"POST",body:JSON.stringify({...payload,approved:true})});
+  }
+  return r;
+}
+
+/* connectors */
+F("#connectorsBtn").onclick = async () => {
+  const list = await PJ("/api/connectors");
+  const body = openFeature("🔌 Connectors",
+    `<p class="muted">Tokens stay on your own AllBot server. Sensitive actions ask approval first. In chat: <code>/connector github me</code></p>`+
+    list.map(c=>`<div class="feature-row"><div><strong>${c.icon} ${escF(c.name)}</strong>
+      <small>${c.connected?"✅ Connected":"Not connected"} · ${escF(c.help)}</small></div>
+      <div><button class="ghost-btn" data-conn="${c.id}">${c.connected?"Edit":"Connect"}</button>
+      ${c.connected?`<button class="ghost-btn" data-disc="${c.id}">Disconnect</button>
+      <button class="primary-btn" data-run="${c.id}">Test</button>`:""}</div></div>
+      <div id="conn-${c.id}"></div>`).join(""));
+  body.querySelectorAll("[data-disc]").forEach(b=>b.onclick=async()=>{
+    await PJ(`/api/connectors/${b.dataset.disc}`,{method:"DELETE"}); F("#connectorsBtn").click();});
+  body.querySelectorAll("[data-run]").forEach(b=>b.onclick=async()=>{
+    const c=list.find(x=>x.id===b.dataset.run);
+    const action=c.actions.find(a=>!c.sensitive.includes(a))||c.actions[0];
+    const box=body.querySelector(`#conn-${c.id}`); box.innerHTML="Running…";
+    try{ const params = c.id==="rss"?{url:prompt("Feed/page URL:")||""}:{};
+      box.innerHTML=pre((await gated(`/api/connectors/${c.id}/run`,{action,params})).result);
+    }catch(e){ box.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }});
+  body.querySelectorAll("[data-conn]").forEach(b=>b.onclick=()=>{
+    const c=list.find(x=>x.id===b.dataset.conn); const box=body.querySelector(`#conn-${c.id}`);
+    box.innerHTML=`<div class="inline-form wrap">${c.fields.map(f=>
+      `<input data-field="${f}" type="${/token|secret|key/i.test(f)?"password":"text"}" placeholder="${f}">`).join("")}
+      <button class="primary-btn" data-save="${c.id}">Save locally</button>
+      ${c.id==="google"?'<button class="ghost-btn" data-oauth="1">Google OAuth login</button>':""}</div>`;
+    box.querySelector("[data-save]").onclick=async()=>{
+      const fields={}; box.querySelectorAll("[data-field]").forEach(i=>{if(i.value)fields[i.dataset.field]=i.value;});
+      await PJ(`/api/connectors/${c.id}`,{method:"POST",body:JSON.stringify({fields})});
+      F("#connectorsBtn").click();};
+    const oauth=box.querySelector("[data-oauth]");
+    if(oauth) oauth.onclick=async()=>{
+      const redirectUri=location.origin+"/oauth/google/callback";
+      const {url}=await PJ("/api/connectors/google/oauth-url",{method:"POST",body:JSON.stringify({redirectUri})});
+      open(url,"_blank");
+      const code=prompt("Paste the code from Google redirect:");
+      if(code) await PJ("/api/connectors/google/oauth-code",{method:"POST",body:JSON.stringify({code,redirectUri})});
+      F("#connectorsBtn").click();};
+  });
+};
+
+/* browser agent */
+F("#browserBtn").onclick = () => {
+  const body=openFeature("🌐 Browser agent",
+    `<p class="muted">Open a page, read its text/links/forms. Form submit asks approval. In chat: <code>/browse https://…</code></p>
+     <div class="inline-form"><input id="bUrl" placeholder="https://example.com">
+     <button id="bGo" class="primary-btn">Open</button></div><div id="bOut"></div>`);
+  body.querySelector("#bGo").onclick=async()=>{
+    const out=body.querySelector("#bOut"); out.textContent="Opening…";
+    try{ const p=await PJ("/api/browser/open",{method:"POST",
+        body:JSON.stringify({url:body.querySelector("#bUrl").value})});
+      out.innerHTML=`<h4>${escF(p.title||p.url)}</h4><p>${escF(p.text.slice(0,2000))}</p>
+        ${p.screenshot?`<p class="muted">Screenshot saved on server: ${escF(p.screenshot)}</p>`:""}
+        ${p.links.slice(0,10).map(l=>row(l.text||l.href,l.href)).join("")}
+        ${p.forms.map((f,i)=>row(`Form ${f.method.toUpperCase()}`,f.action,
+          `<button class="ghost-btn" data-form="${i}">Submit…</button>`)).join("")}`;
+      out.querySelectorAll("[data-form]").forEach(btn=>btn.onclick=async()=>{
+        const f=p.forms[Number(btn.dataset.form)];
+        const raw=prompt("Fields as JSON, e.g. {\"q\":\"hello\"}","{}"); if(raw===null)return;
+        const r=await gated("/api/browser/form",{action:f.action,method:f.method,fields:JSON.parse(raw||"{}")});
+        out.insertAdjacentHTML("beforeend",pre(r.text));});
+    }catch(e){ out.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }};
+};
+
+/* computer control */
+F("#computerBtn").onclick = async () => {
+  const [cmds,audit]=await Promise.all([PJ("/api/computer/commands"),PJ("/api/audit")]);
+  const body=openFeature("🖥️ Computer control",
+    `<p class="muted">Safe command list only, approval every run, audit log below. In chat: <code>/computer disk</code></p>`+
+    cmds.map(c=>row(c.label,c.name,`<button class="primary-btn" data-cmd="${c.name}">Run</button>`)).join("")+
+    `<div id="cOut"></div><h4>Audit log</h4>`+
+    (audit.slice(0,10).map(a=>row(a.kind,`${new Date(a.at).toLocaleString()} · ${a.detail}`)).join("")||'<p class="muted">Empty.</p>'));
+  body.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=async()=>{
+    const out=body.querySelector("#cOut");
+    try{ out.innerHTML=pre((await gated("/api/computer/run",{command:b.dataset.cmd,botId:current?.id})).output); }
+    catch(e){ out.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }});
+};
+
+/* skills */
+F("#skillsBtn").onclick = async () => {
+  const list=await PJ("/api/skills");
+  const body=openFeature("🎒 Skills",
+    `<p class="muted">Enable skills per bot. Skill = folder with SKILL.md + skill.json in <code>skills/</code>.</p>`+
+    list.map(s=>row(`${s.icon||"🎒"} ${s.name}`,s.description,
+      bots.map(b=>`<label class="check"><input type="checkbox" data-skill="${s.id}" data-bot="${b.id}"
+        ${(b.skills||[]).includes(s.id)?"checked":""}> ${escF(b.name)}</label>`).join(" "))).join(""));
+  body.querySelectorAll("[data-skill]").forEach(cb=>cb.onchange=async()=>{
+    const bot=bots.find(b=>b.id===cb.dataset.bot);
+    const skills=new Set(bot.skills||[]);
+    cb.checked?skills.add(cb.dataset.skill):skills.delete(cb.dataset.skill);
+    const updated=await PJ(`/api/bots/${bot.id}/skills`,{method:"POST",
+      body:JSON.stringify({skills:[...skills]})});
+    Object.assign(bot,updated); logActivity(`Skills updated for ${bot.name}`);});
+};
+
+/* backup, push, update, fallback */
+F("#backupBtn").onclick = async () => {
+  const [push,fb]=await Promise.all([PJ("/api/push/config"),PJ("/api/fallbacks")]);
+  const body=openFeature("💾 Backup, notifications & updates",
+    `<div class="inline-form wrap">
+      <button id="bkExport" class="primary-btn">Export backup (no tokens)</button>
+      <label class="ghost-btn">Import <input id="bkImport" type="file" accept=".json" hidden></label>
+      <button id="pushEnable" class="ghost-btn">Enable push notifications</button>
+      <button id="pushTest" class="ghost-btn">Test notification</button>
+      <button id="updCheck" class="ghost-btn">Check updates</button></div>
+     <p class="muted">Push subscriptions: ${push.subscriptions} · VAPID ${push.vapidPublicKey?"configured":"not configured (in-app only)"}</p>
+     <div id="bkOut"></div><h4>Engine fallback log</h4>`+
+    (fb.slice(0,10).map(f=>row(`${f.botId} · ${f.from}`,f.error)).join("")||'<p class="muted">No fallbacks yet. Set bot fallbacks in bot settings JSON/API.</p>'));
+  const out=body.querySelector("#bkOut");
+  body.querySelector("#bkExport").onclick=async()=>{
+    const data=await PJ("/api/backup/export");
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    a.download="allbot-backup.json"; a.click();};
+  body.querySelector("#bkImport").onchange=async(e)=>{
+    const data=JSON.parse(await e.target.files[0].text());
+    out.innerHTML=pre(await PJ("/api/backup/import",{method:"POST",body:JSON.stringify(data)}));
+    bots=await PJ("/api/bots");};
+  body.querySelector("#pushTest").onclick=async()=>{
+    if("Notification" in window) await Notification.requestPermission();
+    out.innerHTML=pre(await PJ("/api/push/test",{method:"POST",body:"{}"})); refreshPanels();};
+  body.querySelector("#pushEnable").onclick=async()=>{
+    try{
+      if(!("serviceWorker" in navigator)||!("PushManager" in window)) throw new Error("Push not supported in this browser");
+      const reg=await navigator.serviceWorker.register("sw.js");
+      await Notification.requestPermission();
+      if(!push.vapidPublicKey) throw new Error("Server VAPID_PUBLIC_KEY not configured; in-app notifications still work");
+      const key=Uint8Array.from(atob(push.vapidPublicKey.replace(/-/g,"+").replace(/_/g,"/")
+        .padEnd(Math.ceil(push.vapidPublicKey.length/4)*4,"=")),c=>c.charCodeAt(0));
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      await PJ("/api/push/subscribe",{method:"POST",body:JSON.stringify(sub)});
+      out.innerHTML=pre("Push enabled on this device.");
+    }catch(e){ out.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }};
+  body.querySelector("#updCheck").onclick=async()=>{
+    out.textContent="Checking GitHub Releases…";
+    out.innerHTML=pre(await PJ("/api/update-check"));};
+};
+
+/* onboarding */
+async function maybeOnboarding(){
+  try{
+    const state=await PJ("/api/onboarding");
+    if(state.done||localStorage.getItem("allbot-onboarded")) return;
+    const body=openFeature("👋 Welcome to AllBot",
+      `<p>1. Sign in the friendly way (Google / GitHub / email via Clerk, or local mode).</p>
+       <p>2. Connect your AI accounts — official CLIs sign in locally on your device.</p>
+       <p>3. Chat starts with <strong>Chief</strong>; Chief delegates to Research and your custom bots.</p>
+       <p>4. Add a template bot or press ＋ Custom bot when ready.</p>
+       <div class="inline-form wrap">
+       <button id="obConnect" class="primary-btn">Connect AI accounts</button>
+       <button id="obTemplate" class="ghost-btn">Pick a template</button>
+       <button id="obDone" class="ghost-btn">Start chatting</button></div>`);
+    const done=async()=>{localStorage.setItem("allbot-onboarded","1");
+      await PJ("/api/onboarding",{method:"POST",body:JSON.stringify({done:true})}).catch(()=>{});};
+    body.querySelector("#obDone").onclick=async()=>{await done();F("#featureDialog").close();};
+    body.querySelector("#obConnect").onclick=async()=>{await done();F("#enginesBtn").click();};
+    body.querySelector("#obTemplate").onclick=async()=>{await done();F("#templatesBtn").click();};
+  }catch{}
+}
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+setTimeout(maybeOnboarding,1500);

@@ -41,3 +41,10 @@ export function searchHistory(query, bots, options = {}) {
   }
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
 }
+
+export function writeHistory(botId, history, options = {}) {
+  const dir = dirOf(options);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${botId}.json`),
+    JSON.stringify(Array.isArray(history) ? history.slice(-500) : [], null, 2));
+}

@@ -46,6 +46,13 @@ stores your credentials; it only runs the CLI headlessly. See
 [docs/ENGINES.md](docs/ENGINES.md) for every supported AI, how its sign-in
 works, and which ones need an API key instead.
 
+The Android app also has an **🔑 Akun AI** screen that signs in to a
+subscription (ChatGPT, Claude, Gemini, Copilot, Grok, Muse) right on
+the phone: tokens stay encrypted on that phone and chat runs locally.
+That is not an officially supported third-party path and risks account
+suspension — read [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md)
+first.
+
 ## Phone app
 
 - **Web/PWA:** open the server URL on your phone, "Add to Home screen".

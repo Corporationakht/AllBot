@@ -32,6 +32,12 @@ Login sekali per engine di mesin AllBot lewat CLI resminya. AllBot tidak
 pernah melihat/menyimpan kredensialmu. Daftar lengkap + cara login:
 [docs/ENGINES.md](docs/ENGINES.md).
 
+Di APK, layar **🔑 Akun AI** juga bisa login langganan langsung di HP
+(ChatGPT, Claude, Gemini, Copilot, Grok, Muse): token terenkripsi
+hanya di HP pengguna, chat jalan lokal dari HP. Ini bukan jalur resmi
+pihak ketiga dan berisiko suspend — baca
+[docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) dulu.
+
 ## Aplikasi HP
 
 - Web/PWA: buka URL server di HP, "Tambah ke layar utama".

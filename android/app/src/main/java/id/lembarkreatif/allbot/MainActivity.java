@@ -39,8 +39,9 @@ public class MainActivity extends Activity {
     LinearLayout top=new LinearLayout(this); top.setPadding(dp(16),dp(14),dp(10),dp(6)); top.setGravity(Gravity.CENTER_VERTICAL);
     title=tv("AllBot",22,ink,true); top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     Button theme=btn(dark?"☀️":"🌙"); theme.setOnClickListener(v->{dark=!dark;store.put("dark",dark?"1":"0");palette();buildUi();refreshBots();showBot();});
-    Button gear=btn("⚙ Pengaturan"); gear.setOnClickListener(v->settings());
-    top.addView(theme); top.addView(gear); root.addView(top);
+    Button gear=btn("⚙"); gear.setOnClickListener(v->settings());
+    Button akun=btn("🔑 Akun AI"); akun.setOnClickListener(v->akunAi());
+    top.addView(theme); top.addView(akun); top.addView(gear); root.addView(top);
     TextView sub=tv("Bot, riwayat & key tersimpan di HP ini. Bukan di VPS orang lain.",12,muted,false);
     sub.setPadding(dp(16),0,dp(16),dp(8)); root.addView(sub);
     HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
@@ -72,7 +73,9 @@ public class MainActivity extends Activity {
        :"Bot ini langsung dari HP-mu pakai API key milikmu sendiri."));
     for(Store.Msg m:ms) bubble(m.from,m.text);
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN)); }
-  String modeLabel(String m){ switch(m){case "openai":return "API langsung";case "anthropic":return "Anthropic API";
+  String modeLabel(String m){ if(m!=null&&m.startsWith("sub-")){ SubAuth.Provider pr=SubAuth.byId(m.substring(4));
+      return "langganan "+(pr==null?m:pr.label)+" (lokal HP)"; }
+    switch(m){case "openai":return "API langsung";case "anthropic":return "Anthropic API";
     case "gemini":return "Gemini API";case "server":return "server sendiri / CLI";default:return "demo lokal";} }
   TextView bubble(String from,String text){ boolean me="user".equals(from);
     LinearLayout row=new LinearLayout(this); row.setGravity(me?Gravity.END:Gravity.START);
@@ -85,7 +88,7 @@ public class MainActivity extends Activity {
     lp.width=(int)(getResources().getDisplayMetrics().widthPixels*0.78);
     row.addView(t,lp); chatBox.addView(row);
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN)); return t; }
-  ApiClient.Keys keys(){ ApiClient.Keys k=new ApiClient.Keys();
+  ApiClient.Keys keys(){ ApiClient.Keys k=new ApiClient.Keys(); k.store=store;
     k.openai=Crypto.dec(store.get("key_openai","")); k.anthropic=Crypto.dec(store.get("key_anthropic",""));
     k.gemini=Crypto.dec(store.get("key_gemini","")); k.serverUrl=store.get("server_url","");
     String tok=Crypto.dec(store.get("server_token","")); String sess=Crypto.dec(store.get("clerk_session",""));
@@ -147,8 +150,8 @@ public class MainActivity extends Activity {
     EditText name=field(box,"Nama",bot.name,false);
     EditText emoji=field(box,"Emoji avatar",bot.emoji,false);
     EditText role=field(box,"Peran / instruksi",bot.role,false);
-    String[] modes={"demo","openai","anthropic","gemini","server"};
-    String[] labels={"Demo lokal","API langsung (OpenAI-compatible)","Anthropic API","Google Gemini API","Server sendiri (CLI langganan)"};
+    String[] modes={"demo","sub-chatgpt","sub-claude","sub-gemini","sub-copilot","sub-grok","sub-muse","openai","anthropic","gemini","server"};
+    String[] labels={"Demo lokal","Langganan ChatGPT (login lokal)","Langganan Claude (login lokal)","Langganan Gemini (login lokal)","Langganan Copilot (login lokal)","Langganan Grok (login lokal)","Langganan Muse (login lokal)","API langsung (OpenAI-compatible)","Anthropic API","Google Gemini API","Server sendiri (CLI langganan)"};
     Spinner mode=new Spinner(this); mode.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
     int sel=Arrays.asList(modes).indexOf(bot.mode); mode.setSelection(sel<0?0:sel);
     box.addView(tv("Jalur engine",13,muted,true)); box.addView(mode);
@@ -165,5 +168,61 @@ public class MainActivity extends Activity {
     if(!isNew) b.setNeutralButton("Hapus",(d,w)->{ store.deleteBot(bot.id); current=null; refreshBots();
       if(!bots.isEmpty())current=bots.get(0); refreshBots(); showBot(); });
     b.show(); }
+  void akunAi(){ LinearLayout box=new LinearLayout(this);
+    box.addView(tv("Login langganan tersimpan terenkripsi di HP ini saja. Chat jalan langsung dari HP-mu pakai akunmu sendiri — tidak lewat server kami/VPS siapa pun. Orang lain yang install AllBot login pakai akunnya sendiri.",13,muted,false));
+    for(SubAuth.Provider pr:SubAuth.PROVIDERS){
+      boolean on=SubAuth.connected(store,pr.id);
+      TextView head=tv(pr.emoji+" "+pr.label+" — "+(on?"✅ terhubung":"belum terhubung"),15,ink,true);
+      head.setPadding(0,dp(16),0,dp(2)); box.addView(head);
+      if(pr.note!=null) box.addView(tv(pr.note,12,muted,false));
+      Button b=btn(on?"Putuskan "+pr.label:"Hubungkan "+pr.label);
+      if("unavailable".equals(pr.kind)) b.setEnabled(false);
+      b.setOnClickListener(v->{ if(on){ SubAuth.disconnect(store,pr.id); toast(pr.label+" diputuskan, token dihapus dari HP"); }
+        else confirmConnect(pr); });
+      box.addView(b);
+    }
+    new AlertDialog.Builder(this).setTitle("🔑 Akun AI (langganan lokal)").setView(dialogScroll(box))
+      .setNegativeButton("Tutup",null).show(); }
+  void confirmConnect(SubAuth.Provider pr){
+    String extra="claude".equals(pr.id)?"\n\n⚠️ Anthropic paling tegas: sejak 2026 mereka melarang token langganan dipakai tool pihak ketiga dan menegakkannya. Risiko suspend Claude paling nyata."
+      :"muse".equals(pr.id)?"\n\n⚠️ Meta membatasi kredensial langganan Muse ke Muse Code dan sudah menegakkannya (403). Label: eksperimental."
+      :"";
+    new AlertDialog.Builder(this).setTitle("Hubungkan "+pr.label+"?")
+      .setMessage("Kamu akan login di situs resmi "+pr.label+" lewat browser HP ini. Token akses tersimpan terenkripsi (Android KeyStore) hanya di HP ini; chat memakai langgananmu langsung dari HP.\n\n⚠️ Ini bukan jalur resmi untuk aplikasi pihak ketiga — AllBot memakai jalur login CLI resmi provider. Provider bisa menganggapnya pelanggaran ketentuan dan membatasi/mensuspend akunmu. Lanjut hanya bila kamu paham dan menerima risikonya."+extra)
+      .setPositiveButton("Saya paham, lanjut login",(d,w)->connect(pr))
+      .setNegativeButton("Batal",null).show(); }
+  void connect(SubAuth.Provider pr){
+    if("pkce".equals(pr.kind)){
+      new Thread(()->{ try{
+        String[] pk=SubAuth.pkce();
+        String url=SubAuth.authUrl(pr,pk[1],pk[2]);
+        runOnUiThread(()->{ toast("Login "+pr.label+" di browser, lalu kembali ke AllBot");
+          try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }
+          catch(Exception e){ toast("Tidak ada browser"); } });
+        Map<String,String> q=SubAuth.waitCallback(pr,5*60_000);
+        if(q.containsKey("error")) throw new Exception("Login ditolak: "+q.get("error"));
+        if(!pk[2].equals(q.get("state"))) throw new Exception("State login tidak cocok, coba lagi.");
+        String code=q.get("code"); if(code==null||code.isEmpty()) throw new Exception("Kode login tidak diterima.");
+        SubAuth.exchangeCode(store,pr,code,pk[0],pk[2]);
+        runOnUiThread(()->{ toast("✅ "+pr.label+" terhubung di HP ini"); akunAi(); });
+      }catch(Exception e){ runOnUiThread(()->toast("⚠️ "+e.getMessage())); } }).start();
+    } else if("device".equals(pr.kind)){
+      new Thread(()->{ try{
+        org.json.JSONObject start=SubAuth.deviceStart(pr);
+        String userCode=start.optString("user_code","");
+        String uri=start.optString("verification_uri_complete","");
+        if(uri.isEmpty()) uri=start.optString("verification_uri",pr.verificationUrl);
+        String open=uri;
+        runOnUiThread(()->{ new AlertDialog.Builder(this).setTitle("Login "+pr.label)
+          .setMessage("Masukkan kode ini di situs resmi:\n\n"+userCode+"\n\nBrowser akan dibuka. Setelah setuju, kembali ke AllBot — login selesai otomatis.")
+          .setPositiveButton("Buka situs login",(d,w)->{
+            try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(open))); }catch(Exception e){ toast("Tidak ada browser"); } })
+          .setNegativeButton("Batal",null).show(); });
+        SubAuth.devicePoll(store,pr,start.optString("device_code",""),
+          Math.max(2,start.optInt("interval",5)),Math.min(900,start.optInt("expires_in",900)));
+        runOnUiThread(()->{ toast("✅ "+pr.label+" terhubung di HP ini"); akunAi(); });
+      }catch(Exception e){ runOnUiThread(()->toast("⚠️ "+e.getMessage())); } }).start();
+    }
+  }
   void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 }

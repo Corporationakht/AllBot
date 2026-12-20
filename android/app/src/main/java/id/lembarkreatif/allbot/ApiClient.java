@@ -13,9 +13,10 @@ import org.json.*;
  */
 public class ApiClient {
   public interface Sink { void onChunk(String t); }
-  public static class Keys { public String openai="",anthropic="",gemini="",serverUrl="",serverToken=""; }
+  public static class Keys { public String openai="",anthropic="",gemini="",serverUrl="",serverToken=""; public Store store; }
 
   public static String chat(Store.Bot bot, List<Store.Msg> history, String message, Keys k, Sink sink) throws Exception {
+    if(bot.mode!=null&&bot.mode.startsWith("sub-")) return SubChat.chat(k.store,bot,history,message,sink);
     switch(bot.mode){
       case "demo": { String t="Mode demo lokal di HP-mu. Isi API key milikmu di Pengaturan (⚙), atau arahkan bot ini ke server AllBot milikmu untuk CLI langganan. Pesanmu: “"+message+"”";
         for(String w:t.split("(?<= )")){ sink.onChunk(w); Thread.sleep(12);} return t; }

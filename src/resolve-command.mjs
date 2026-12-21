@@ -46,7 +46,7 @@ export function resolveCommand(name, { env = process.env, platform = process.pla
   if (ext === ".exe" || ext === ".com") return { file: found, prefix: [], env: {} };
   const rel = shimTarget(readFileSync(found, "utf8"));
   if (!rel) return { file: found, prefix: [], env: {}, unsupported: true };
-  const target = join(dirname(found), rel);
+  const target = join(dirname(found), ...rel.split("\\"));
   if (/\.exe$/i.test(target)) return { file: target, prefix: [], env: {} };
   const node = nodeRunner(dirname(found), env, platform);
   if (!node) return { file: found, prefix: [], env: {}, unsupported: true };

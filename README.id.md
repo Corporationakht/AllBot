@@ -1,6 +1,6 @@
 <div align="center">
 
-**Unduh v1.0.0:** [GitHub Release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0) — APK Android, Windows, macOS, Linux, tarball sumber, checksum SHA-256.
+**Unduh:** [v1.0.1](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.1) untuk Windows dan tarball sumber. APK Android, macOS, dan Linux: [v1.0.0](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0).
 <img src="public/icons/icon-192.png" width="96" height="96" alt="Logo AllBot">
 
 # AllBot

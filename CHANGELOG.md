@@ -11,6 +11,11 @@ Release notes for a new version can be drafted from git history with
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+Windows assets and the source tarball are new in this release. The
+Android APK, macOS, and Linux builds from 1.0.0 still apply.
+
 ### Added
 
 - One-click install for AI CLIs that ship as official npm packages

@@ -20,7 +20,7 @@ nothing about how AllBot works underneath:
   auto-update yet.
 - **Windows:** built and launched on Windows 11 (December 2026). The
   v1.0.0 Windows installer did not start (the server exited at once);
-  builds from after that fix do. macOS and Linux builds are not tested
+  v1.0.1 fixes it. macOS and Linux builds are not tested
   yet, so please report what breaks.
 - The desktop app needs no Node.js to run. The one-click CLI install in
   🔑 AI accounts uses npm, so that part does need Node.js installed.

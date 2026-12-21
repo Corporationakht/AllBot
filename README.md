@@ -1,6 +1,6 @@
 <div align="center">
 
-**Download v1.0.0:** [GitHub Release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0) — Android APK, Windows, macOS, Linux, source tarball, SHA-256 checksums.
+**Download:** [v1.0.1](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.1) for Windows and the source tarball. Android APK, macOS, and Linux: [v1.0.0](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0).
 <img src="public/icons/icon-192.png" width="96" height="96" alt="AllBot logo">
 
 # AllBot

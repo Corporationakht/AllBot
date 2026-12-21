@@ -108,7 +108,7 @@ export function publicMcpServer(s) {
 
 // ---- MCP client (test connection / list tools, resources, prompts) ----
 const INIT = { protocolVersion: "2025-03-26", capabilities: {},
-  clientInfo: { name: "AllBot", version: "1.0.0" } };
+  clientInfo: { name: "AllBot", version: "1.0.1" } };
 
 async function rpcStdio(server, timeoutMs) {
   return new Promise((resolve, reject) => {

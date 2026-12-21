@@ -29,6 +29,8 @@ import { MCP_CATALOG, normalizeMcpServer, parseMcpImport, publicMcpServer,
 import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 
+const APP_VERSION = (() => { try { return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version || "0.0.0"; } catch { return "0.0.0"; } })();
+
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
   ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -904,7 +906,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
       if (url.pathname === "/api/fallbacks") return send(200, store.data.fallbackLog);
       if (url.pathname === "/api/update-check") return send(200,
-        await checkUpdate(options.version || "1.0.0", options.fetchImpl || fetch));
+        await checkUpdate(options.version || APP_VERSION, options.fetchImpl || fetch));
 
       if (url.pathname === "/api/screen/audit" && req.method === "POST") {
         const b = await readJson();

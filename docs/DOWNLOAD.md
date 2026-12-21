@@ -1,15 +1,15 @@
 # Download & install AllBot
 
-**AllBot v1.0.0 is released:**
-https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0 —
-Android APK, Windows (NSIS + portable), macOS (dmg + zip), Linux
-(AppImage + deb), source tarball, and `SHA256SUMS.txt`. Honest status:
+**AllBot v1.0.1:**
+https://github.com/Corporationakht/AllBot/releases/tag/v1.0.1 has
+Windows (NSIS + portable), the source tarball, and `SHA256SUMS.txt`.
+The Android APK, macOS (dmg + zip), and Linux (AppImage + deb) builds
+are in the
+[v1.0.0 release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0). Honest status:
 AllBot is local-first, there is no AllBot cloud, Windows/macOS
 installers are **unsigned** (SmartScreen/Gatekeeper warnings expected),
-and the APK is **debug-signed** for sideloading. Known issue: the
-v1.0.0 Windows installer shows "AllBot failed to start". The fix is on
-`main`; until a new release ships, build it with `npm run dist:win` in
-`desktop/`. Every option runs on
+and the APK is **debug-signed** for sideloading. The v1.0.0 Windows
+installer showed "AllBot failed to start"; use v1.0.1 on Windows. Every option runs on
 **your own device** with **your own** provider accounts.
 
 | Option | Best for | You need |
@@ -109,7 +109,9 @@ Honest limits:
 
 ## 4. Desktop app (Electron)
 
-Download the Windows, macOS, or Linux installer from the
+Windows: download from the
+[v1.0.1 release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.1).
+macOS and Linux: the
 [v1.0.0 release](https://github.com/Corporationakht/AllBot/releases/tag/v1.0.0).
 Installers are unsigned: Windows SmartScreen (**More info → Run
 anyway**) and macOS Gatekeeper (right-click → **Open**) warnings are
@@ -129,6 +131,7 @@ sign in through the official CLI login.
 
 ## Which version do I have?
 
-The version lives in the root `package.json` (`1.0.0`), mirrored in
-`desktop/package.json` and the Android `versionName`, and in
+The version lives in the root `package.json` (`1.0.1`), mirrored in
+`desktop/package.json`. The Android `versionName` stays `1.0.0` until a
+new APK is built, and in
 [CHANGELOG.md](../CHANGELOG.md).

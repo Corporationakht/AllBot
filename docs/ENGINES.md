@@ -59,5 +59,15 @@ PR to fix the docs. Adding an engine? See
   Unset keys you don't mean to bill.
 - Headless runs reuse the cached sign-in. On a VPS, sign in once over SSH
   (device-code / `--no-browser` flows where available).
-- Check what is installed and signed in: `npm run check-engines`, or the
-  Engines button in the app.
+- Check what is installed and signed in: `npm run check-engines`, or
+  🔑 AI accounts in the app.
+- One-click install: Claude Code (`@anthropic-ai/claude-code`), Codex
+  (`@openai/codex`), Gemini CLI (`@google/gemini-cli`), Copilot
+  (`@github/copilot`), and OpenCode (`@opencode/cli`) have an Install
+  button in 🔑 AI accounts. It runs `npm install -g` on the AllBot machine
+  and needs Node.js there. Engines without an official npm package link
+  to their install docs instead. After installing, run the CLI once to
+  sign in.
+- Windows: CLIs installed by npm are `.cmd` shims. AllBot reads the shim
+  and starts the real program (`node <entry>.js` or the bundled `.exe`)
+  without a shell, so the prompt never passes through `cmd.exe`.

@@ -6,7 +6,10 @@ Android APK, Windows (NSIS + portable), macOS (dmg + zip), Linux
 (AppImage + deb), source tarball, and `SHA256SUMS.txt`. Honest status:
 AllBot is local-first, there is no AllBot cloud, Windows/macOS
 installers are **unsigned** (SmartScreen/Gatekeeper warnings expected),
-and the APK is **debug-signed** for sideloading. Every option runs on
+and the APK is **debug-signed** for sideloading. Known issue: the
+v1.0.0 Windows installer shows "AllBot failed to start". The fix is on
+`main`; until a new release ships, build it with `npm run dist:win` in
+`desktop/`. Every option runs on
 **your own device** with **your own** provider accounts.
 
 | Option | Best for | You need |

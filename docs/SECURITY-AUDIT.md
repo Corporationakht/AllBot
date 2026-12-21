@@ -5,6 +5,11 @@
 > Tidak ada kode yang diubah dalam audit ini; semua temuan berstatus
 > **Open** kecuali disebut lain. Folder `android/` tidak diaudit
 > (di luar cakupan tugas ini).
+>
+> **Catatan setelah audit:** login Clerk sudah dihapus dari AllBot.
+> Temuan dan kontrol yang menyangkut Clerk (verifikasi sesi JWKS,
+> allowlist email, `ALLBOT_AUTHORIZED_PARTIES`) tidak berlaku lagi.
+> Akses sekarang hanya lokal (`127.0.0.1`) atau dijaga `ALLBOT_TOKEN`.
 
 ## Cakupan & metode
 

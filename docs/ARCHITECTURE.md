@@ -22,6 +22,8 @@ Browser / phone (PWA) ──HTTPS──> AllBot server (your machine/VPS, Node s
                                    ├─ src/auth.mjs      optional shared token (ALLBOT_TOKEN)
                                    ├─ src/engines.mjs   registry of official AI CLIs
                                    ├─ src/runner.mjs    spawn CLI headlessly, safely
+                                   ├─ src/resolve-command.mjs  find a CLI on PATH (Windows .cmd shims)
+                                   ├─ src/engine-install.mjs   one-click npm install of a CLI
                                    ├─ src/delegate.mjs  Chief delegation planning + synthesis
                                    ├─ src/history.mjs   per-bot JSON chat history + search
                                    ├─ src/store.mjs     memory/schedules/groups/approvals/usage store

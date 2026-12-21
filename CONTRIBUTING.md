@@ -42,6 +42,8 @@ Project layout:
 | `src/auth.mjs` | Optional shared token (`ALLBOT_TOKEN`) |
 | `src/engines.mjs` | Registry of official provider CLIs |
 | `src/runner.mjs` | Spawn a CLI headlessly, safely (no shell) |
+| `src/resolve-command.mjs` | Find a CLI on PATH, including Windows npm `.cmd` shims |
+| `src/engine-install.mjs` | One-click `npm install -g` for engines with an npm package |
 | `src/history.mjs` / `src/config.mjs` | Per-bot JSON history / config |
 | `public/` | Web/PWA chat UI (dependency-free) |
 | `config/` | Example bot team (`allbot.config.example.json`) |

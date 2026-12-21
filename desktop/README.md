@@ -1,4 +1,4 @@
-# AllBot Desktop (Electron scaffold)
+# AllBot Desktop (Electron)
 
 A thin, locked-down Electron shell around the **local** AllBot server
 (`../src/server.mjs`). It does not change how AllBot works: the server
@@ -9,10 +9,8 @@ step. Full guide: [`../docs/DESKTOP.md`](../docs/DESKTOP.md).
 
 ## Honest status
 
-- This is a **scaffold**, not a shipped, signed release. There are no
-  official installers yet — you build it yourself (below).
-- It has **not** been built or smoke-tested on Windows/macOS/Linux by
-  the project yet. First build on each OS is the real test.
+- Windows: built and launched on Windows 11 (December 2026).
+  macOS/Linux builds are not tested yet.
 - No code signing, no notarization, no auto-update. Unsigned builds
   will trigger SmartScreen (Windows) / Gatekeeper (macOS) warnings.
 - The Android APK is a separate thing and is not touched by this folder.

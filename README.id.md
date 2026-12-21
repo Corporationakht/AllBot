@@ -111,8 +111,8 @@ menggabungkan hasilnya.
 - 🔄 **Sync HP ↔ laptop** — arahkan keduanya ke server milikmu sendiri, maka
   bot, riwayat, memori, dan jadwalnya sama di semua layar.
 - 🧪 **Coba sebelum menghubungkan** — bot mock bawaan untuk menjelajahi UI
-  tanpa akun, dan `npm run check-engines` untuk melihat CLI mana yang sudah
-  terpasang dan login.
+  tanpa akun. 🔑 AI accounts menampilkan CLI mana yang sudah terpasang dan
+  memasang yang belum ada dengan satu klik.
 
 Tur lengkap beserta batas jujur tiap fitur: **[docs/FEATURES.md](docs/FEATURES.md)**
 (bahasa Inggris).
@@ -185,6 +185,16 @@ langganan aslimu:
 npm run check-engines     # CLI mana yang terpasang / sudah login?
 npm test                  # jalankan test suite
 ```
+
+### Memasang CLI yang kamu butuhkan
+
+Buka 🔑 **AI accounts** di sidebar. CLI yang belum ada dan punya paket npm
+resmi (Claude Code, Codex, Gemini CLI, Copilot, OpenCode) punya tombol
+**Pasang**. AllBot menjalankan `npm install -g <paket>` di latar belakang,
+dan barisnya menampilkan waktu berjalan serta baris terakhir dari npm sampai
+selesai. Hanya CLI yang kamu klik yang diunduh. Ini butuh Node.js di mesin
+yang menjalankan AllBot. Engine lain menautkan ke dokumentasi instalasinya
+sendiri.
 
 ### Menghubungkan langgananmu
 

@@ -42,7 +42,8 @@ How each feature works and where it stops: [FEATURES.md](FEATURES.md).
 
 - [x] Connectors, browser agent, safe computer control + audit, skills
 - [x] Onboarding, Web Push (VAPID), backup export/import, engine fallback
-- [x] Desktop Electron scaffold + installable PWA, release tooling + update check
+- [x] Desktop Electron app + installable PWA, release tooling + update check
+- [x] One-click install for npm-packaged AI CLIs (🔑 AI accounts)
 
 ## Now — server/web polish
 

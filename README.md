@@ -107,7 +107,7 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
   settings as one JSON file. **Tokens are never exported.**
 - ↪️ **Engine fallback** — per-bot fallback engine order; on error/quota
   AllBot retries the next engine and logs the switch.
-- 💻 **Desktop app scaffold** — Electron wrapper for Windows/Mac/Linux in
+- 💻 **Desktop app** — Electron wrapper for Windows/Mac/Linux in
   `desktop/`, plus installable PWA. See [docs/DESKTOP.md](docs/DESKTOP.md).
 - ⬇️ **Releases**
 - 🧩 **MCP management**
@@ -131,8 +131,8 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
 - ♿ **Accessible + light** — keyboard focus, ARIA, contrast, reduced
   motion, lazy-loaded feature panels (~33 KB gzip initial page).
 - 🧪 **Try before you connect** — a built-in mock bot lets you explore the UI
-  with no account, and `npm run check-engines` shows which CLIs are installed
-  and signed in.
+  with no account. 🔑 AI accounts shows which CLIs are installed and
+  installs the missing ones with one click.
 
 Full tour with honest limits per feature: **[docs/FEATURES.md](docs/FEATURES.md)**.
 
@@ -203,6 +203,16 @@ connect your real subscriptions:
 npm run check-engines     # which CLIs are installed / signed in?
 npm test                  # run the test suite
 ```
+
+### Install the CLIs you need
+
+Open 🔑 **AI accounts** in the sidebar. A missing CLI that ships as an
+official npm package (Claude Code, Codex, Gemini CLI, Copilot, OpenCode)
+has an **Install** button. AllBot runs `npm install -g <package>` in the
+background, and the row shows the elapsed time and the latest npm line
+until it is done. Only the CLI you click is downloaded. This needs
+Node.js on the machine running AllBot. Other engines link to their own
+install docs.
 
 ### Connect your subscriptions
 
@@ -342,7 +352,8 @@ belong to their owners.
 - [x] Usage/quota estimate + Chief auto-pick of a freer engine
 - [x] Connectors, browser agent, safe computer control, skills
 - [x] Onboarding, Web Push, backup export/import, engine fallback
-- [x] Desktop (Electron) scaffold + installable PWA, release tooling
+- [x] Desktop (Electron) app + installable PWA, release tooling
+- [x] One-click install for npm-packaged AI CLIs
 - [ ] Engine session resume instead of history replay
 - [ ] Multi-user with per-user bot rosters
 - [ ] One-command VPS installer with tunnel + HTTPS

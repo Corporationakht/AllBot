@@ -27,7 +27,8 @@ AllBot cloud.
 | Web Push + in-app notifications | 💾 Backup & push | ✅ push needs VAPID |
 | Backup export/import (no tokens) | 💾 Backup & push | ✅ |
 | Engine fallback per bot | bot settings | ✅ logged |
-| Desktop Electron scaffold + PWA | `desktop/` | 🧪 scaffold, build on each OS |
+| One-click AI CLI install | 🔑 AI accounts | ✅ npm-packaged CLIs, needs Node.js |
+| Desktop Electron app + PWA | `desktop/` | 🧪 unsigned, Windows tested |
 | Release script + update check | 💾 Backup & push, `scripts/release.mjs` | ✅ |
 | Live voice (streaming TTS, barge-in) | 🎙️ Live voice | ✅ browser-dependent |
 | Screen share to bot (consent + audit) | 🖥️ Share screen | ✅ browser-dependent |
@@ -459,7 +460,7 @@ HTTPS; without them, notifications stay in-app. Backup export contains
 bots/chat/memory/schedules/groups/settings and **never connector tokens**;
 import replaces those collections. Engine fallback retries the bot's
 fallback engines in order and records switches in the fallback log/audit.
-Desktop is an Electron scaffold in `desktop/` (build per OS; unsigned
+Desktop is an Electron app in `desktop/` (build per OS; unsigned
 builds warn on Windows/macOS) plus the installable PWA. Releases:
 `node scripts/release.mjs` builds a tarball + SHA-256 + changelog entry;
 the app checks GitHub Releases for a newer version.

@@ -16,10 +16,14 @@ nothing about how AllBot works underneath:
 
 ## Honest status
 
-- **Scaffold, not a shipped release.** No official installers, no code
-  signing, no notarization, no auto-update yet. You build it yourself.
-- **Not yet smoke-tested by the project on any OS.** The first build on
-  each platform is the real test — please report what breaks.
+- **Installers exist, unsigned.** No code signing, no notarization, no
+  auto-update yet.
+- **Windows:** built and launched on Windows 11 (December 2026). The
+  v1.0.0 Windows installer did not start (the server exited at once);
+  builds from after that fix do. macOS and Linux builds are not tested
+  yet, so please report what breaks.
+- The desktop app needs no Node.js to run. The one-click CLI install in
+  🔑 AI accounts uses npm, so that part does need Node.js installed.
 - Unsigned builds trigger OS warnings: SmartScreen on Windows
   ("More info → Run anyway"), Gatekeeper on macOS (right-click → Open,
   or `xattr -dr com.apple.quarantine /Applications/AllBot.app`).

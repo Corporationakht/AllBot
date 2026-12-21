@@ -1,8 +1,8 @@
 # Architecture
 
 AllBot is **server/web first**: a small Node.js server you run on your own
-machine or VPS, a dependency-free web/PWA chat UI, [Clerk](AUTH-CLERK.md)
-sign-in for the user, and each bot driven through the **official CLI** of
+machine or VPS, a dependency-free web/PWA chat UI with
+no sign-in of its own, and each bot driven through the **official CLI** of
 its provider, signed in locally on that same machine with your own
 subscription. The Android APK exists but is **experimental** and comes
 later in priority — see [Android app (experimental)](#android-app-experimental)
@@ -19,7 +19,7 @@ Browser / phone (PWA) ──HTTPS──> AllBot server (your machine/VPS, Node s
                                    ├─ public/           chat UI (bot list, bubbles, themes)
                                    │   └─ features.js   memory/schedules/groups/… dialogs + panels
                                    ├─ src/server.mjs    HTTP API + NDJSON streaming + scheduler
-                                   ├─ src/auth.mjs      Clerk session verification (JWKS)
+                                   ├─ src/auth.mjs      optional shared token (ALLBOT_TOKEN)
                                    ├─ src/engines.mjs   registry of official AI CLIs
                                    ├─ src/runner.mjs    spawn CLI headlessly, safely
                                    ├─ src/delegate.mjs  Chief delegation planning + synthesis
@@ -53,27 +53,24 @@ Browser / phone (PWA) ──HTTPS──> AllBot server (your machine/VPS, Node s
   credentials — they stay inside each official CLI.
 - **Deploy** on a VPS with the systemd unit and install script in
   [`deploy/`](../deploy/). The default bind is `127.0.0.1`; expose it only
-  behind a reverse proxy/tunnel with Clerk sign-in enabled.
+  behind a reverse proxy/tunnel with `ALLBOT_TOKEN` set.
 
-## Sign-in: two separate logins
+## Sign-in
 
-1. **AllBot user sign-in — Clerk.** Google/GitHub/email (whatever you
-   enable in your Clerk dashboard). The frontend loads ClerkJS with the
-   publishable key served by `GET /api/config`; every API call carries the
-   Clerk session token, and `src/auth.mjs` verifies it server-side
-   (RS256 against Clerk JWKS, issuer/expiry/azp, optional email
-   allowlist) before any `/api/*` route except health/config. Without
-   Clerk the server runs in a loudly-warned local/demo mode that must
-   never be exposed. The legacy `ALLBOT_TOKEN` shared token still works
-   as an alternative. Setup: [AUTH-CLERK.md](AUTH-CLERK.md).
-2. **AI subscription sign-in — each provider's official CLI**, locally on
-   the AllBot machine (browser OAuth or device code, once per engine).
-   This is unrelated to Clerk. See [ENGINES.md](ENGINES.md).
+AllBot itself has no login. The only sign-in is to each AI subscription,
+through the provider's official CLI on the AllBot machine (browser OAuth
+or device code, once per engine). See [ENGINES.md](ENGINES.md).
+
+`GET /api/config` reports the access mode. In `local` mode (the default)
+every request is allowed, which is safe on `127.0.0.1`. When
+`ALLBOT_TOKEN` is set the mode is `token`, and `src/auth.mjs` requires a
+matching `x-allbot-token` header on every `/api/*` route except
+health/config.
 
 ## Request flow
 
-1. UI signs in with Clerk; API calls carry the session token (verified as
-   above).
+1. UI loads `/api/config`; in token mode API calls carry the
+   `x-allbot-token` header (checked as above).
 2. UI `POST /api/bots/:id/chat {message, attachments?, approvalId?}`.
 3. **Approval gate:** if the message matches the sensitive-action keywords
    (send/post/delete/pay/deploy…, EN+ID) and carries no approved
@@ -109,11 +106,11 @@ text-to-speech are browser speech APIs in `public/features.js`.
 ## Sync model (phone ↔ laptop)
 
 There is no sync protocol and no AllBot cloud: all state lives on the one
-server, so signing in with the same Clerk account from phone and laptop
-shows the same bots/history/memory/schedules. Browsers send a lightweight
+server, so opening the same server from phone and laptop shows the same
+bots/history/memory/schedules. Browsers send a lightweight
 heartbeat (`POST /api/sync/heartbeat`) so the 🔄 Sync panel can list
 recently seen devices. Consequences: the server must be reachable (VPS or
-tunnel + HTTPS, Clerk + allowlist on), there is no offline mode, and
+tunnel + HTTPS, `ALLBOT_TOKEN` set), there is no offline mode, and
 provider CLI sign-ins live on the server machine where bots run.
 
 ## Security model
@@ -123,7 +120,7 @@ provider CLI sign-ins live on the server machine where bots run.
   terms. Only official CLIs/APIs are supported; see
   [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md).
 - Default bind `127.0.0.1`; expose via reverse proxy/tunnel only with
-  Clerk sign-in + email allowlist (or the legacy `ALLBOT_TOKEN`).
+  `ALLBOT_TOKEN` set.
 - No shell means prompt text cannot inject commands. Bot workspaces
   isolate file access per bot (combine with OS users/containers for hard
   isolation).
@@ -149,8 +146,6 @@ environment. It tries to run everything on the user's own phone:
 
 - SQLite on-device for bots/history/settings; API keys encrypted with
   Android KeyStore, never leaving the phone.
-- Clerk sign-in via the system browser (not an embedded WebView), with a
-  deep link back into the app.
 - Direct-from-phone bots with the user's own API key
   (OpenAI-compatible / Anthropic / Gemini API, streaming SSE).
 - A local Alpine/PRoot terminal so the **official provider CLIs** can

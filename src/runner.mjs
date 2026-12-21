@@ -4,6 +4,7 @@ import { join, isAbsolute } from "node:path";
 import { ROOT } from "./config.mjs";
 import { getEngine } from "./engines.mjs";
 import { cliEnv } from "./security.mjs";
+import { resolveCommand } from "./resolve-command.mjs";
 
 export function buildPrompt(bot, history, message) {
   const recent = history.slice(-10)
@@ -17,9 +18,6 @@ export function buildPrompt(bot, history, message) {
   ].join("\n");
 }
 
-// Runs one bot turn. onChunk(text) streams stdout. Resolves with full text.
-// Safety: spawn without a shell, prompt passed as a single argv entry,
-// per-bot working directory, hard timeout, output size cap.
 export function runBot(bot, prompt, { timeoutMs, maxOutputBytes, onChunk } = {}) {
   const engine = getEngine(bot.engine);
   if (!engine) return Promise.reject(new Error(`Unknown engine ${bot.engine}`));
@@ -39,13 +37,19 @@ export function runBot(bot, prompt, { timeoutMs, maxOutputBytes, onChunk } = {})
   const cwd = isAbsolute(bot.workspace) ? bot.workspace : join(ROOT, bot.workspace);
   mkdirSync(cwd, { recursive: true });
   const args = (bot.args || engine.args).map((a) => (a === "{prompt}" ? prompt : a));
+  const cmd = resolveCommand(engine.command);
+  if (!cmd) return Promise.reject(new Error(`${engine.command} is not installed. ${engine.login}`));
+  if (cmd.unsupported) {
+    return Promise.reject(new Error(`${engine.name} is installed as ${cmd.file}, which AllBot cannot start without a shell. Reinstall it with npm or its official installer.`));
+  }
 
   return new Promise((resolve, reject) => {
-    const child = spawn(engine.command, args, {
+    const child = spawn(cmd.file, [...cmd.prefix, ...args], {
       cwd,
       shell: false,
-      env: cliEnv(bot.env || {}),
+      env: { ...cliEnv(bot.env || {}), ...cmd.env },
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
     let out = "";
     let err = "";
@@ -106,8 +110,13 @@ export function checkEngine(engine) {
   if (!engine.command) {
     return Promise.resolve({ id: engine.id, installed: engine.id === "mock", version: null });
   }
+  const cmd = resolveCommand(engine.command);
+  if (!cmd) return Promise.resolve({ id: engine.id, installed: false, version: null });
+  if (cmd.unsupported) return Promise.resolve({ id: engine.id, installed: true, version: null, runnable: false });
   return new Promise((resolve) => {
-    const child = spawn(engine.command, engine.versionArgs, { shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(cmd.file, [...cmd.prefix, ...engine.versionArgs], {
+      shell: false, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...cmd.env }, windowsHide: true,
+    });
     let out = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); resolve({ id: engine.id, installed: true, version: null }); }, 5000);
     child.stdout.on("data", (b) => { out += b.toString("utf8"); });

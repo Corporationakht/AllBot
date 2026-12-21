@@ -4,8 +4,7 @@ Verified against vendor documentation, December 2026. AllBot drives each
 provider's **official CLI** headlessly on the machine running the AllBot
 server; you sign in once on that machine, through the provider's own
 login flow, and the CLI caches its own session. AllBot never touches
-tokens. (This is the provider sign-in; AllBot's own user sign-in is
-Clerk — see [AUTH-CLERK.md](AUTH-CLERK.md). The experimental APK paths
+tokens. (This is the only sign-in; AllBot itself has no login. The experimental APK paths
 are documented separately in [TERMINAL-LOKAL.md](TERMINAL-LOKAL.md) and
 [SUBSCRIPTION-LOGIN.md](SUBSCRIPTION-LOGIN.md).)
 

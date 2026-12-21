@@ -105,15 +105,8 @@ machine — remember it still binds `127.0.0.1` only).
   The page is the plain AllBot web UI with no Node/Electron access.
 - Navigation is locked to the local server origin. Other `https://`
   links open in your system browser.
-- Clerk sign-in popups (`*.clerk.accounts.dev`, `*.clerk.com`) open as
-  child windows with the same lockdown, so Google/email OAuth can
-  complete inside the app. **Limit:** a Clerk instance on a custom
-  domain isn't in that allowlist — its popup is pushed to the system
-  browser and may not return. Workaround for now: add your domain to
-  `isClerkUrl()` in `desktop/main.cjs`, or use local/demo mode on
-  desktop and Clerk on web/phone.
-- Local/demo mode warning still applies: without Clerk, anyone who can
-  reach the port can use your bots. On desktop that's only local
+- There is no sign-in: anyone who can reach the port can use your
+  bots. On desktop that's only local
   processes/users (loopback bind), same exposure as `npm start`.
 - Provider credentials never enter the app; they stay inside each
   provider's official CLI, exactly as on the web.
@@ -123,7 +116,6 @@ machine — remember it still binds `127.0.0.1` only).
 - [ ] First real build + smoke test on Windows, macOS, Linux
 - [ ] Code signing (Windows) and signing + notarization (macOS)
 - [ ] Auto-update (electron-updater) once signed releases exist
-- [ ] Custom-domain Clerk popup allowlist via config instead of code
 - [ ] System tray / run-in-background so schedules fire with the
       window closed (today: closing the window quits on Windows/Linux;
       on macOS the server keeps running until you quit the app)

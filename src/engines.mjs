@@ -1,5 +1,3 @@
-// Engine registry. "{prompt}" becomes ONE argv entry; no shell is used.
-// status: subscription | api-key | local | unavailable
 const E = (id, name, vendor, command, args, status, login, docs = "") =>
   ({ id, name, vendor, command, args, versionArgs: ["--version"], status, login, docs });
 
@@ -40,6 +38,15 @@ export const ENGINES = [
   E("ollama", "Ollama (local)", "Ollama", "ollama", ["run", "llama3.1", "{prompt}"], "local", "No account; pull a model first."),
   E("mock", "Mock (demo/testing)", "AllBot", null, [], "local", "Built in; echoes replies."),
 ];
+
+const NPM_PACKAGES = {
+  "claude-code": "@anthropic-ai/claude-code",
+  codex: "@openai/codex",
+  "gemini-cli": "@google/gemini-cli",
+  copilot: "@github/copilot",
+  opencode: "@opencode/cli",
+};
+for (const e of ENGINES) if (NPM_PACKAGES[e.id]) e.install = { npm: NPM_PACKAGES[e.id] };
 
 ENGINES.push(E("openai-compatible", "OpenAI-compatible API", "Any provider", null, [], "api-key",
   "Set ALLBOT_API_BASE_URL and ALLBOT_API_MODEL plus your provider key in the environment."));

@@ -112,7 +112,7 @@
     <h2>How it works</h2>
     <ol class="steps">
       <li><strong>Run the server on your device.</strong> Laptop, home server, or your own VPS — <code>npm start</code>, bound to <code>127.0.0.1</code> by default.</li>
-      <li><strong>Sign in friendly.</strong> Clerk login (Google, GitHub, email…) verified server-side, with an optional email allowlist so only you can use your bots.</li>
+      <li><strong>No AllBot account.</strong> Open it and chat. A shared token (<code>ALLBOT_TOKEN</code>) guards a server you expose.</li>
       <li><strong>Bots run the official CLIs.</strong> Claude Code, Codex, Antigravity and friends execute locally, signed in with your own subscription. Credentials never enter AllBot.</li>
       <li><strong>Chat from anywhere you reach your server.</strong> Browser, installed PWA, or the Electron desktop shell — same history, memory, and files.</li>
     </ol>
@@ -148,8 +148,8 @@ npm start            # http://127.0.0.1:8787</code></pre>
     </div>
     <p class="note">Whichever you pick, install and sign in to the provider CLIs you want on the
       machine that runs the server — <code>npm run check-engines</code> shows what is ready.
-      Before exposing your server beyond localhost, enable Clerk + the email allowlist and
-      put it behind HTTPS. Never expose local/demo mode.</p>
+      Before exposing your server beyond localhost, set a long random <code>ALLBOT_TOKEN</code> and
+      put it behind HTTPS. Never expose it without a token.</p>
   </section>
 
   <section id="docs" class="section">
@@ -161,7 +161,6 @@ npm start            # http://127.0.0.1:8787</code></pre>
       <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/ARCHITECTURE.md"><h3>Architecture</h3><p>Server, delegation, storage, security model.</p></a>
       <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/DESKTOP.md"><h3>Desktop app</h3><p>Electron shell, installers, data locations.</p></a>
       <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/DEVICE-TESTING.md"><h3>Device testing</h3><p>OS/device matrix, smoke tests, verified results.</p></a>
-      <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/AUTH-CLERK.md"><h3>Auth (Clerk)</h3><p>Friendly sign-in + email allowlist setup.</p></a>
       <a class="doc" href="https://github.com/Corporationakht/AllBot/blob/main/docs/ROADMAP.md"><h3>Roadmap</h3><p>Where AllBot is headed next.</p></a>
     </div>
   </section>

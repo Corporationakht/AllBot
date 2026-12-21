@@ -56,9 +56,9 @@ menggabungkan hasilnya.
 - 💬 **UI chat sungguhan** — aplikasi web / PWA responsif dengan daftar bot,
   avatar, bubble, jawaban streaming, dan tema terang/gelap. Tambahkan ke layar
   utama HP-mu.
-- 🔐 **Login ramah** — login [Clerk](https://clerk.com) (Google, GitHub,
-  email…) terverifikasi di server, dengan allowlist email opsional agar hanya
-  kamu yang bisa memakai botmu.
+- 🔐 **Tanpa akun AllBot** — buka aplikasinya, langsung chat. Tiap AI login
+  lewat CLI resminya sendiri di perangkatmu. Token bersama opsional
+  (`ALLBOT_TOKEN`) menjaga server yang kamu buka ke internet.
 - 🏠 **Lokal & self-hosted** — jalan di laptop, server rumah, atau VPS milikmu
   sendiri. Riwayat berupa JSON biasa di diskmu. Tanpa cloud AllBot, tanpa
   telemetri, tanpa server orang lain di tengah.
@@ -108,8 +108,8 @@ menggabungkan hasilnya.
   dialog 🎒 Skills, pilih skill dari repo multi-skill, update/hapus kapan
   saja. Script di dalam skill tidak pernah jalan otomatis dan butuh
   persetujuan sebelum skill diaktifkan.
-- 🔄 **Sync HP ↔ laptop** — akun Clerk yang sama + server milikmu sendiri
-  = bot, riwayat, memori, dan jadwal yang sama di semua layar.
+- 🔄 **Sync HP ↔ laptop** — arahkan keduanya ke server milikmu sendiri, maka
+  bot, riwayat, memori, dan jadwalnya sama di semua layar.
 - 🧪 **Coba sebelum menghubungkan** — bot mock bawaan untuk menjelajahi UI
   tanpa akun, dan `npm run check-engines` untuk melihat CLI mana yang sudah
   terpasang dan login.
@@ -121,7 +121,7 @@ Tur lengkap beserta batas jujur tiap fitur: **[docs/FEATURES.md](docs/FEATURES.m
 
 ```mermaid
 flowchart LR
-    U["👤 Kamu<br/>login via Google / email (Clerk)"] --> UI["💬 UI chat AllBot<br/>web / PWA"]
+    U["👤 Kamu<br/>buka AllBot, tanpa login"] --> UI["💬 UI chat AllBot<br/>web / PWA"]
     UI --> S["🌉 Server AllBot<br/>hanya jembatan — tanpa kredensial"]
     S --> C1["claude -p …<br/>CLI resmi Claude Code"]
     S --> C2["codex exec …<br/>CLI resmi Codex"]
@@ -131,9 +131,8 @@ flowchart LR
     C3 --> A3["Akun lain milikmu"]
 ```
 
-1. **Kamu login dengan cara ramah.** Login AllBot sendiri memakai Clerk —
-   Google, GitHub, atau email, sesuai yang kamu aktifkan. Tidak perlu mengetik
-   di terminal untuk masuk.
+1. **Kamu tinggal membukanya.** AllBot tidak punya akun sendiri. Di laptop,
+   aplikasinya langsung terbuka ke daftar botmu.
 2. **CLI resmi yang bekerja sungguhan.** Saat kamu mengirim pesan, AllBot
    menjalankan CLI resmi provider secara headless di mesin yang sama
    (`claude -p "…"`, `codex exec "…"`, `agy -p "…"`, …). CLI itu sudah login
@@ -224,33 +223,30 @@ Tim botmu ada di `config/allbot.config.json`:
 ```
 
 Pengaturan server berasal dari environment variable — lihat
-[`.env.example`](.env.example) (`HOST`, `PORT`, kunci Clerk, allowlist, …).
+[`.env.example`](.env.example) (`HOST`, `PORT`, `ALLBOT_TOKEN`, …).
 Server secara bawaan bind ke `127.0.0.1:8787`.
 
-### Login dengan Clerk (disarankan sebelum diekspos)
+### Akses
 
-AllBot memakai [Clerk](https://clerk.com) untuk login pengguna: Google,
-GitHub, email, dan provider lain yang kamu aktifkan di dashboard Clerk. Plan
-Hobby gratis (50.000 monthly retained users, maks. 3 social connection —
-dicek Des 2026) lebih dari cukup untuk pemakaian pribadi.
+AllBot tidak punya login. Di `127.0.0.1` (bawaan, dan yang dipakai aplikasi
+desktop) hanya mesinmu sendiri yang bisa membukanya.
+
+Kalau kamu menjalankannya di VPS atau lewat tunnel, pasang dulu token bersama
+yang panjang dan acak:
 
 ```bash
-CLERK_PUBLISHABLE_KEY=pk_…                 # dari Clerk Dashboard → API keys
-ALLBOT_ALLOWED_EMAILS=kamu@example.com     # hanya email ini yang boleh memakai botmu
-npm start
+ALLBOT_TOKEN=rahasia-panjang-acak npm start
 ```
 
-Sesi diverifikasi di server (RS256 terhadap JWKS Clerk, cek issuer / expiry /
-authorized-party, allowlist email opsional). Tanpa Clerk, AllBot berjalan
-dalam mode lokal/demo dengan peringatan keras — aman di `127.0.0.1`, **jangan
-pernah diekspos seperti itu**. Token bersama lama `ALLBOT_TOKEN` tetap bekerja
-sebagai alternatif. Panduan lengkap: [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+UI web menanyakan token itu sekali per sesi browser dan mengirimnya lewat
+header `x-allbot-token`. Server memberi peringatan kalau mendengarkan di
+alamat non-lokal tanpa token.
 
 ### Deploy di VPS milikmu sendiri
 
 [`deploy/`](deploy/) berisi unit systemd dan skrip instalasi untuk Ubuntu.
 Pertahankan bind di `127.0.0.1`, letakkan di belakang reverse proxy atau tunnel
-dengan HTTPS, aktifkan login Clerk + allowlist email, baru kemudian ekspos.
+dengan HTTPS, pasang `ALLBOT_TOKEN`, baru kemudian ekspos.
 Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
 / `--no-browser` bila tersedia).
 
@@ -258,9 +254,8 @@ Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
 
 - **Web / PWA (disarankan saat ini):** buka URL servermu di HP dan pilih
   "Tambah ke layar utama". Kamu dapat UI chat penuh, termasuk streaming.
-  Login dengan akun Clerk yang sama seperti di laptop dan semuanya
-  tersinkron — bot, riwayat, memori, jadwal — karena semuanya tinggal di
-  satu server milikmu (panel 🔄 Sync menampilkan perangkat yang terlihat).
+  Bot, riwayat, memori, dan jadwal semuanya tinggal di satu server milikmu,
+  jadi semua perangkat melihat hal yang sama (panel 🔄 Sync menampilkan perangkat yang terlihat).
   Login CLI provider tetap di mesin server, tempat bot benar-benar jalan.
 - **Aplikasi Android — 🧪 eksperimental / beta:** APK native (bukan WebView)
   ada di [`android/`](android/). Sejak 1.0.0 APK-nya siap pakai: terminal
@@ -287,9 +282,9 @@ Setelah itu login ke tiap CLI engine sebagai user service (alur kode perangkat
 - **Datamu tetap milikmu.** Riwayat chat berupa JSON biasa di `data/history/`,
   dan memori/jadwal/grup/persetujuan/usage di `data/allbot-store.json`, di
   mesinmu. Tanpa analitik, tanpa telemetri, tanpa panggilan pihak ketiga
-  selain Clerk (login) dan provider yang kamu hubungkan.
-- **Kontrol akses.** Login Clerk terverifikasi di server + allowlist email
-  opsional; token bersama lama (`ALLBOT_TOKEN`) tetap didukung.
+  selain provider yang kamu hubungkan.
+- **Kontrol akses.** Bawaannya hanya lokal; token bersama (`ALLBOT_TOKEN`)
+  menjaga server yang kamu buka ke luar.
 
 ## ⚠️ Risiko langganan (baca dulu)
 
@@ -319,7 +314,6 @@ nama produk adalah milik pemiliknya masing-masing.
 ## Roadmap
 
 - [x] MVP: daftar bot, chat streaming, registry engine, riwayat, UI PWA
-- [x] Login Clerk (Google/GitHub/email) + allowlist email
 - [x] Delegasi Chief: Chief membagi subtugas ke Research/custom bot
 - [x] Memori bersama yang disuntikkan ke prompt semua bot
 - [x] Group chat: beberapa bot dalam satu ruang, Chief jadi moderator
@@ -328,7 +322,7 @@ nama produk adalah milik pemiliknya masing-masing.
 - [x] Input suara + jawaban dibacakan (API speech browser)
 - [x] Persetujuan aksi untuk permintaan sensitif (kirim/posting/hapus/bayar…)
 - [x] Pencarian riwayat antar-bot, template bot
-- [x] Sync HP ↔ laptop via Clerk + server milikmu sendiri
+- [x] Sync HP ↔ laptop via server milikmu sendiri
 - [x] Estimasi usage/kuota + Chief otomatis memilih engine yang lebih longgar
 - [ ] Resume sesi engine, bukan memutar ulang riwayat
 - [ ] Multi-user dengan daftar bot per pengguna
@@ -343,7 +337,6 @@ Daftar lengkap: [docs/ROADMAP.md](docs/ROADMAP.md).
 |---|---|
 | [docs/FEATURES.md](docs/FEATURES.md) | Semua fitur, cara kerjanya, batas jujurnya (Inggris) |
 | [docs/ENGINES.md](docs/ENGINES.md) | Semua AI yang bisa kamu login-i, caranya, dan tautan vendor |
-| [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) | Setup login Clerk |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Bagaimana server, runner, dan auth saling terhubung |
 | [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) | 🧪 Beta Android: terminal lokal di HP-mu |
 | [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) | ⚠️ OAuth langganan eksperimental + risikonya |

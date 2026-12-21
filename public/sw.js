@@ -1,14 +1,6 @@
-// AllBot service worker — makes the web UI installable as a PWA and
-// lets the app shell open offline. It deliberately caches ONLY static
-// shell assets: every /api/ request always goes to the network, so
-// chat, history and auth state are never served stale.
-//
-// NOTE: this file only takes effect once something registers it.
-// Registration is a 3-line snippet for app.js / index.html — see
-// docs/DOWNLOAD.md ("Install as an app (PWA)").
 "use strict";
 
-const CACHE = "allbot-shell-v1";
+const CACHE = "allbot-shell-v2";
 const SHELL = [
   "/",
   "/index.html",
@@ -48,11 +40,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // e.g. Clerk — untouched
-  if (url.pathname.startsWith("/api/")) return; // never cache the API
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
-  // Navigations: network first (fresh UI when the server is up),
-  // cached shell as the offline fallback.
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(() =>
@@ -62,7 +52,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate.
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((cached) => {
       const network = fetch(request)

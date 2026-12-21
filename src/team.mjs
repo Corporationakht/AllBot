@@ -1,11 +1,3 @@
-// Team: members + invites stored in the local store. Invite tokens are
-// returned exactly once at creation; only their SHA-256 hash is stored.
-// Roles come from the authenticated user's email (see auth.mjs):
-//   local / legacy-token mode          -> owner
-//   email matches a team member        -> that member's role
-//   first ALLBOT_ALLOWED_EMAILS email  -> owner (bootstrap / lockout guard)
-//   no members yet and no allowlist    -> owner (single-user bootstrap)
-//   anyone else                        -> "none" (may only accept an invite)
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { id, now } from "./store.mjs";
 
@@ -24,19 +16,16 @@ export function ensureTeam(store) {
   return store.data.team;
 }
 
-export function roleForUser(store, user = {}, auth = {}) {
+export function roleForUser(store, user = {}) {
   const team = ensureTeam(store);
-  if (!user.email) return "owner"; // local/demo or legacy token
+  if (!user.email) return "owner";
   const email = normalizeEmail(user.email);
   const member = team.members.find((m) => normalizeEmail(m.email) === email);
   if (member) return ROLES.includes(member.role) ? member.role : "viewer";
-  const allowed = (auth.allowedEmails || []).map(normalizeEmail);
-  if (allowed.length) return email === allowed[0] ? "owner" : "none";
   return team.members.length ? "none" : "owner";
 }
 
 export const isManager = (role) => role === "owner" || role === "admin";
-// Private bots are visible to owner/admin only; shared bots to the team.
 export const canSeeBot = (role, bot) =>
   isManager(role) || (bot?.visibility || "shared") !== "private";
 
@@ -51,8 +40,6 @@ export function publicTeam(store, role, user = {}) {
   };
 }
 
-// Record the inviting owner/admin as a member so forming a team can
-// never lock the owner out (role lookup is by member email afterwards).
 export function ensureSelfMember(store, user, role) {
   if (!user?.email || !isManager(role)) return;
   const team = ensureTeam(store);
@@ -70,7 +57,6 @@ export function createInvite(store, { email, role, invitedBy } = {}) {
   if (team.members.some((m) => normalizeEmail(m.email) === clean)) {
     throw new Error(`${clean} is already a team member`);
   }
-  // A fresh invite supersedes any pending one for the same email.
   for (const inv of team.invites) {
     if (inv.status === "pending" && normalizeEmail(inv.email) === clean) inv.status = "revoked";
   }

@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping AllBot grow. AllBot is server/web first: a
-dependency-free Node.js server + web/PWA UI, Clerk sign-in, and bots
+dependency-free Node.js server + web/PWA UI with no sign-in, and bots
 driven through each provider's **official CLI** signed in locally on the
 user's own machine. The Android APK is experimental and lower priority —
 see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
@@ -28,19 +28,18 @@ npm start            # http://127.0.0.1:8787
 npm run check-engines  # which provider CLIs are installed/signed in
 ```
 
-Without Clerk configured the server runs in local/demo mode with a loud
-warning — fine on `127.0.0.1` for development, never expose it that way.
+Without `ALLBOT_TOKEN` the server allows every request. That is fine on
+`127.0.0.1` for development; never expose it that way.
 The built-in **Mock** engine (the Demo bot) lets you try the UI with no
-account at all. For real sign-in, see
-[docs/AUTH-CLERK.md](docs/AUTH-CLERK.md); for the engine list and how
-each provider signs in, see [docs/ENGINES.md](docs/ENGINES.md).
+account at all. For the engine list and how each provider signs in,
+see [docs/ENGINES.md](docs/ENGINES.md).
 
 Project layout:
 
 | Path | What |
 |---|---|
 | `src/server.mjs` | HTTP API + NDJSON streaming |
-| `src/auth.mjs` | Clerk session verification (JWKS) |
+| `src/auth.mjs` | Optional shared token (`ALLBOT_TOKEN`) |
 | `src/engines.mjs` | Registry of official provider CLIs |
 | `src/runner.mjs` | Spawn a CLI headlessly, safely (no shell) |
 | `src/history.mjs` / `src/config.mjs` | Per-bot JSON history / config |
@@ -120,7 +119,7 @@ This is the project's core rule, and it is not negotiable:
 
 ## Secrets: never commit them
 
-- Real secrets (Clerk secret key, `ALLBOT_TOKEN`, provider API keys,
+- Real secrets (`ALLBOT_TOKEN`, provider API keys,
   session tokens, `.env` files, `config/allbot.config.json`) must never
   be committed. `.env`, the real config, history, and workspaces are
   already in `.gitignore` — keep it that way.
@@ -141,5 +140,5 @@ This is the project's core rule, and it is not negotiable:
 - Small, focused pull requests with a clear description: what changed,
   why, and how you tested it. One topic per PR.
 - Update the docs in the same PR when behavior changes (especially
-  `docs/ENGINES.md` for engines and `docs/AUTH-CLERK.md` for auth).
+  `docs/ENGINES.md` for engines).
 - Don't reformat or refactor unrelated code in the same PR.

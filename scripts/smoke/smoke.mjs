@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-// AllBot OS smoke test — zero dependencies, runs on Windows/macOS/Linux.
-//
-// What it does (read-only against your real data):
-//   1. Checks the runtime: Node.js >= 20, platform/arch reported.
-//   2. Checks the repo layout the server needs is present.
-//   3. Boots the real server (src/server.mjs) on 127.0.0.1 with a random
-//      free port and a throwaway ALLBOT_DATA_DIR, in local/demo mode
-//      (CLERK_* stripped from the child env so results are deterministic
-//      on every machine — your shell env is not modified).
-//   4. Probes HTTP: /api/health, /, static assets, /api/bots,
-//      /api/config, /api/engines, and a 404 for an unknown path.
-//   5. Reports which provider CLIs are on PATH (informational only —
-//      a missing CLI is never a smoke failure; AllBot itself is fine
-//      without any of them, bots just can't answer until one is set up).
-//   6. Kills the server and deletes the temp data dir.
-//
-// Usage:
-//   node scripts/smoke/smoke.mjs            # human-readable report
-//   node scripts/smoke/smoke.mjs --json     # machine-readable report
-//   node scripts/smoke/smoke.mjs --engines  # also run `<cli> --version`
-//   node scripts/smoke/smoke.mjs --keep     # keep the temp data dir
-//   ALLBOT_SMOKE_PORT=8899 node scripts/smoke/smoke.mjs
-//
-// Exit code: 0 = all checks passed, 1 = at least one check failed.
-// See docs/DEVICE-TESTING.md for the full device/OS test matrix.
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -38,7 +13,6 @@ const JSON_OUT = args.has("--json");
 const CHECK_ENGINE_VERSIONS = args.has("--engines");
 const KEEP_TMP = args.has("--keep");
 
-// Provider CLIs AllBot can drive (mirrors src/engines.mjs commands).
 const ENGINE_CLIS = [
   ["claude", "Claude Code"], ["codex", "Muse"], ["muse", "Meta Muse"],
   ["agy", "Antigravity CLI"], ["gemini", "Gemini CLI"], ["copilot", "GitHub Copilot CLI"],
@@ -106,12 +80,10 @@ async function main() {
   }
   info("platform", `${os.type()} ${os.release()} ${process.platform}/${process.arch}`);
 
-  // 1. Runtime
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   if (nodeMajor >= 20) pass("node >= 20", process.version);
   else fail("node >= 20", `${process.version} is too old — install Node.js 20+`);
 
-  // 2. Repo layout
   const required = [
     "package.json", "src/server.mjs", "src/config.mjs", "src/engines.mjs",
     "public/index.html", "public/style.css", "public/app.js",
@@ -124,7 +96,6 @@ async function main() {
     else fail(`file ${rel}`, "missing or empty");
   }
 
-  // Config the server will boot with (real config wins, else example).
   const realConfig = join(ROOT, "config/allbot.config.json");
   const configPath = existsSync(realConfig)
     ? realConfig : join(ROOT, "config/allbot.config.example.json");
@@ -137,13 +108,11 @@ async function main() {
     fail("config parses", e.message);
   }
 
-  // 3. Boot the real server, isolated.
   const port = Number(process.env.ALLBOT_SMOKE_PORT || (await freePort()));
   const origin = `http://127.0.0.1:${port}`;
   const dataDir = mkdtempSync(join(os.tmpdir(), "allbot-smoke-"));
   const env = { ...process.env, HOST: "127.0.0.1", PORT: String(port), ALLBOT_DATA_DIR: dataDir };
-  // Deterministic local/demo mode regardless of the tester's shell.
-  for (const key of Object.keys(env)) if (key.startsWith("CLERK_")) delete env[key];
+  delete env.ALLBOT_TOKEN;
 
   const child = spawn(process.execPath, [join(ROOT, "src/server.mjs")], {
     cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
@@ -155,14 +124,13 @@ async function main() {
   child.once("exit", (code) => { childExited = code; });
 
   try {
-    // Wait for health (up to 15 s).
     let healthy = false;
     const deadline = Date.now() + 15000;
     while (Date.now() < deadline && childExited === null) {
       try {
         const r = await get(origin, "/api/health", 2000);
         if (r.status === 200) { healthy = true; break; }
-      } catch { /* not up yet */ }
+      } catch {}
       await new Promise((r) => setTimeout(r, 250));
     }
     if (healthy) pass("server boots + /api/health", origin);
@@ -173,7 +141,6 @@ async function main() {
       return finish(started);
     }
 
-    // 4. HTTP probes
     const health = JSON.parse((await get(origin, "/api/health")).body);
     if (health.ok === true && typeof health.bots === "number") {
       pass("/api/health body", `ok=true bots=${health.bots}`);
@@ -214,7 +181,7 @@ async function main() {
         const parsed = JSON.parse(enginesRes.body);
         const list = Array.isArray(parsed) ? parsed : parsed.engines;
         if (Array.isArray(list)) detail = `${list.length} engines registered`;
-      } catch { /* detail stays empty */ }
+      } catch {}
       pass("GET /api/engines", detail);
     } else fail("GET /api/engines", `status ${enginesRes.status}`);
 
@@ -222,7 +189,6 @@ async function main() {
     if (missing.status === 404) pass("unknown path -> 404");
     else fail("unknown path -> 404", `status ${missing.status}`);
 
-    // 5. Provider CLIs on PATH (informational).
     const found = [];
     for (const [command, label] of ENGINE_CLIS) {
       const path = onPath(command);

@@ -1,7 +1,7 @@
 # Roadmap
 
-Direction: **server/web first** — a self-hosted Node server, web/PWA UI,
-Clerk sign-in, and official provider CLIs signed in locally on the user's
+Direction: **server/web first** — a self-hosted Node server, web/PWA UI
+with no sign-in of its own, and official provider CLIs signed in locally on the user's
 own machine. The Android APK is **experimental** and comes later, after
 the server/web path is solid. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -14,8 +14,6 @@ requests are welcome — see [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [x] Engine registry for the major official CLIs (Claude Code, Codex,
       Muse, Antigravity, Copilot, Grok, Cursor, OpenCode, Kimi, Amp,
       Kiro, Cline, …) — [ENGINES.md](ENGINES.md)
-- [x] Clerk sign-in (Google/GitHub/email) + email allowlist —
-      [AUTH-CLERK.md](AUTH-CLERK.md)
 - [x] VPS deploy helpers (systemd unit + install script in `deploy/`)
 - [x] CI running `npm test` on push and pull requests
 - [x] Default team of exactly **Chief + Research**, chat opens on Chief,
@@ -33,7 +31,7 @@ requests are welcome — see [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [x] Action approvals: send/post/delete/pay/deploy-style requests pause
       for explicit approve/reject
 - [x] History search across all bots
-- [x] Phone ↔ laptop sync: same Clerk account + your own server = same
+- [x] Phone ↔ laptop sync: your own server gives the same
       bots/history/memory/schedules on every screen
 - [x] Bot templates (Konten, Server, Riset Mendalam, Coding, Penulis,
       Data) — one-click create
@@ -48,7 +46,7 @@ How each feature works and where it stops: [FEATURES.md](FEATURES.md).
 
 ## Now — server/web polish
 
-- [ ] Fix file download under Clerk/token auth (download link must carry
+- [ ] Fix file download under token auth (download link must carry
       auth instead of being a plain browser link)
 - [x] Weekday picker for weekly schedules
       UI currently defaults to Monday)
@@ -77,6 +75,4 @@ proven on physical devices. Background:
 
 - [ ] Verify the local terminal + official CLI sign-in on real arm64
       phones
-- [ ] Native Android auth polish (Custom Tab / Clerk native SDK) for
-      Google OAuth in the APK
 - [ ] Signed release APK + Play Store listing

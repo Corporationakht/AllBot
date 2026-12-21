@@ -11,6 +11,35 @@ Release notes for a new version can be drafted from git history with
 
 ## [Unreleased]
 
+### Added
+
+- One-click install for AI CLIs that ship as official npm packages
+  (Claude Code, Codex, Gemini CLI, Copilot, OpenCode). AI accounts shows
+  an Install button per missing CLI; npm runs in the background and the
+  row shows elapsed time and the latest npm line. Only the CLI you click
+  is downloaded. Other engines link to their install docs. Needs Node.js.
+
+### Removed
+
+- Clerk sign-in, from the server, web UI, desktop app, and Android app.
+  AllBot opens straight to your bots; each AI still signs in through its
+  own official CLI. `CLERK_*`, `ALLBOT_ALLOWED_EMAILS`, and
+  `ALLBOT_AUTHORIZED_PARTIES` are no longer read. `ALLBOT_TOKEN` stays
+  as the guard for an exposed server.
+
+### Fixed
+
+- The server never started on Windows, so the desktop app and installers
+  failed with "AllBot failed to start". The entry-point check compared a
+  `file://` URL against a Windows path.
+- On Windows, CLIs installed with npm (`codex.cmd`, `opencode.cmd`, …)
+  showed as "not installed" and could not run. AllBot now reads the npm
+  shim and starts the real program without a shell.
+- JS, CSS, and JSON are served with `charset=utf-8`, so symbols and emoji
+  no longer turn into garbled characters.
+- The desktop app now reports a server that exits with code 0 instead of
+  waiting silently for the health check to time out.
+
 ## [1.0.0] - 2026-12-21
 
 First public release: Android APK, Windows/macOS/Linux desktop

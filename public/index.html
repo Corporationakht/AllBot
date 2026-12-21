@@ -14,26 +14,13 @@
 </head>
 <body>
 <a class="skip-link" href="#messages">Skip to chat</a>
-<section id="loginScreen" hidden>
-  <div class="login-card">
-    <img class="login-logo" src="icons/icon-192.png" alt="AllBot logo" width="88" height="88">
-    <h1>AllBot</h1>
-    <p class="login-tag" data-i18n="loginTag">One app, every AI you own. Sign in the friendly way to chat with your team.</p>
-    <div id="clerkSignIn"></div>
-    <p id="loginError" class="error-text"></p>
-    <button id="loginLogout" class="ghost-btn" hidden data-i18n="signOutOther">Sign out and use another account</button>
-  </div>
-</section>
-
 <div id="app">
-  <!-- ===== Left: bot roster ===== -->
   <aside id="sidebar" aria-label="Bots and features">
     <header class="side-head">
       <img class="brand-logo" src="icons/icon-64.png" alt="" width="38" height="38" decoding="async">
       <div class="brand-text"><strong>AllBot</strong><small data-i18n="tagline">One app, every AI you own</small></div>
       <button id="theme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
     </header>
-    <div id="authWarning" class="auth-warning" hidden></div>
     <div class="side-tools">
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.6 13.5l4.7 4.7 1.4-1.4-4.7-4.7A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/></svg>
@@ -66,11 +53,6 @@
       <button id="analyticsBtn" class="ghost-btn" data-lazy>📈 Analytics</button>
     </div>
     <footer class="side-foot">
-      <div id="userBar" hidden>
-        <img id="userAvatar" alt="">
-        <span><strong id="userName"></strong><small id="userEmail"></small></span>
-        <button id="logoutBtn" class="icon-btn" title="Sign out" aria-label="Sign out">⎋</button>
-      </div>
       <button id="enginesBtn" class="ghost-btn wide" data-i18n="aiAccountsBtn">🔑 AI accounts &amp; CLI status</button>
       <button id="shortcutsBtn" class="ghost-btn wide subtle" data-i18n="shortcuts">⌨️ Keyboard shortcuts</button>
       <label class="ghost-btn wide" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
@@ -85,13 +67,13 @@
     </footer>
   </aside>
 
-  <!-- ===== Center: chat ===== -->
   <main id="chatPane" aria-label="Chat">
     <header class="chat-head">
       <button id="back" class="icon-btn" aria-label="Back to bots">‹</button>
       <div id="avatar" class="avatar"><img src="bots/chief.png" alt=""></div>
       <div class="chat-title"><strong id="botName">AllBot</strong><small id="botEngine">Pick a bot to start</small></div>
       <span id="botStatus" class="status-pill" role="status" hidden></span>
+      <button id="botInstall" class="ghost-btn small" type="button" hidden data-i18n="install">Install</button>
       <button id="botSettings" class="icon-btn" title="Bot settings — swap engine/model" aria-label="Bot settings">⚙️</button>
       <button id="panelToggle" class="icon-btn" title="Toggle details panel" aria-label="Toggle details panel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5zm11 1v12h3V6h-3zM7 6v12h6V6H7z"/></svg>
@@ -122,7 +104,6 @@
     </form>
   </main>
 
-  <!-- ===== Right: accounts / workspace / tasks ===== -->
   <aside id="panel" aria-label="Details panel">
     <section class="panel-card">
       <h3 data-i18n="aiAccounts">🔑 AI accounts</h3>

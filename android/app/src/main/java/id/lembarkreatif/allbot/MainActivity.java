@@ -6,24 +6,16 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
-import android.util.Base64;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
-/** AllBot native Android. Bots/history/settings live on this phone.
- * Default roster is only Chief + Research, plus a Custom bot button.
- * The local terminal (PRoot + Alpine + Node + license-bundlable CLIs) is
- * bundled in the APK and extracted on first launch behind the scenes;
- * the user just logs in with Google / email / device code on each
- * provider's official site. Nobody else's VPS. */
 public class MainActivity extends Activity {
   Store store; List<Store.Bot> bots; Store.Bot current;
   LinearLayout botBar,chatBox; ScrollView scroll; EditText input; TextView title;
   boolean dark; int bg,card,ink,muted,accent,line,green,amber,soft; String screen="chat";
-  static final String DEFAULT_CLERK_PK="pk_test_YW1wbGUtZG92ZS0yNzQzLmNsZXJrLmFjY291bnRzLmRldiQ";
   protected void onCreate(Bundle b){ super.onCreate(b);
     store=new Store(this); dark="1".equals(store.get("dark","0")); palette();
-    handleDeepLink(getIntent()); buildUi(); refreshBots();
+    buildUi(); refreshBots();
     long last=Long.parseLong(store.get("lastBot","0"));
     for(Store.Bot bot:bots) if(bot.id==last) current=bot;
     if(current==null&&!bots.isEmpty()) current=bots.get(0);
@@ -38,7 +30,6 @@ public class MainActivity extends Activity {
         toast("✅ Siap. Ketuk 🔑 Akun AI untuk login Google/email."); },
         ()->{ screen="chat"; buildUi(); refreshBots(); showBot(); });
     } }
-  protected void onNewIntent(Intent i){ super.onNewIntent(i); handleDeepLink(i); }
   void palette(){ if(dark){bg=0xFF0F0F14;card=0xFF1C1C26;ink=0xFFF4F4F8;muted=0xFF9B9BAE;accent=0xFF8B6CFF;line=0xFF2C2C3C;soft=0xFF26263A;}
     else{bg=0xFFF6F4EF;card=0xFFFFFFFF;ink=0xFF17171F;muted=0xFF6E6E7E;accent=0xFF6D4AFF;line=0xFFE7E2D9;soft=0xFFEFEBFF;}
     green=0xFF16A34A; amber=0xFFD97706; }
@@ -48,7 +39,6 @@ public class MainActivity extends Activity {
   TextView avatar(String text,int color,int size){ TextView t=tv(text,size,Color.WHITE,true);
     t.setGravity(Gravity.CENTER); t.setBackground(round(color,999));
     t.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46))); return t; }
-  // Owner-supplied bot artwork (res/drawable-nodpi/bot_*.png).
   int botIconRes(Store.Bot bot){ String n=bot==null?"":bot.name.toLowerCase();
     if(n.contains("chief")||n.contains("ketua"))return R.drawable.bot_chief;
     if(n.contains("research")||n.contains("riset"))return R.drawable.bot_research;
@@ -159,8 +149,7 @@ public class MainActivity extends Activity {
   ApiClient.Keys keys(){ ApiClient.Keys k=new ApiClient.Keys(); k.store=store; k.context=this;
     k.openai=Crypto.dec(store.get("key_openai","")); k.anthropic=Crypto.dec(store.get("key_anthropic",""));
     k.gemini=Crypto.dec(store.get("key_gemini","")); k.serverUrl=store.get("server_url","");
-    String tok=Crypto.dec(store.get("server_token","")); String sess=Crypto.dec(store.get("clerk_session",""));
-    k.serverToken=!sess.isEmpty()?sess:tok; return k; }
+    k.serverToken=Crypto.dec(store.get("server_token","")); return k; }
   void send(){ String msg=input.getText().toString().trim(); if(msg.isEmpty()||current==null)return;
     input.setText(""); store.addMsg(current.id,"user",msg); bubble("user",msg);
     List<Store.Msg> hist=store.messages(current.id); hist.remove(hist.size()-1);
@@ -184,34 +173,13 @@ public class MainActivity extends Activity {
     EditText kg=field(box,"API key Google Gemini",Crypto.dec(store.get("key_gemini","")),true);
     EditText su=field(box,"URL server AllBot milikmu (opsional, untuk CLI langganan)",store.get("server_url",""),false);
     EditText st=field(box,"Token server (ALLBOT_TOKEN, opsional)",Crypto.dec(store.get("server_token","")),true);
-    EditText pk=field(box,"Clerk publishable key",store.get("clerk_pk",DEFAULT_CLERK_PK),false);
-    TextView note=tv("Login Clerk membuka browser sistem (bukan WebView tertanam). Sesi dipakai untuk server AllBot milikmu. Mode API langsung tidak butuh login.",12,muted,false);
-    note.setPadding(0,dp(12),0,0); box.addView(note);
     new AlertDialog.Builder(this).setTitle("Pengaturan").setView(dialogScroll(box))
       .setPositiveButton("Simpan",(d,w)->{ store.put("key_openai",Crypto.enc(ko.getText().toString().trim()));
         store.put("key_anthropic",Crypto.enc(ka.getText().toString().trim()));
         store.put("key_gemini",Crypto.enc(kg.getText().toString().trim()));
         store.put("server_url",su.getText().toString().trim());
-        store.put("server_token",Crypto.enc(st.getText().toString().trim()));
-        store.put("clerk_pk",pk.getText().toString().trim()); toast("Tersimpan di HP ini"); })
-      .setNeutralButton("Login Clerk",(d,w)->{ store.put("clerk_pk",pk.getText().toString().trim()); clerkLogin(); })
+        store.put("server_token",Crypto.enc(st.getText().toString().trim())); toast("Tersimpan di HP ini"); })
       .setNegativeButton("Batal",null).show(); }
-  String clerkFrontend(String pk){ try{ String body=pk.replaceFirst("^pk_(test|live)_","");
-      String dec=new String(Base64.decode(body,Base64.DEFAULT),"UTF-8").replaceAll("\\$$","");
-      return "https://"+dec; }catch(Exception e){ return ""; } }
-  void clerkLogin(){ String pk=store.get("clerk_pk",DEFAULT_CLERK_PK); String fe=clerkFrontend(pk);
-    if(fe.isEmpty()){ toast("Publishable key Clerk tidak valid"); return; }
-    String url=fe+"/sign-in?redirect_url="+Uri.encode("allbot://auth-callback");
-    try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }
-    catch(Exception e){ toast("Tidak ada browser"); }
-    toast("Selesaikan login di browser, lalu kembali ke AllBot"); }
-  void handleDeepLink(Intent i){ if(i==null||i.getData()==null)return; Uri u=i.getData();
-    if(!"allbot".equals(u.getScheme()))return;
-    String token=u.getQueryParameter("__clerk_db_jwt");
-    if(token==null)token=u.getQueryParameter("token");
-    if(token==null)token=u.getQueryParameter("session");
-    if(token!=null&&!token.isEmpty()){ store.put("clerk_session",Crypto.enc(token)); toast("Login Clerk tersimpan"); }
-    else toast("Login selesai di browser. Bila servermu minta sesi, tempel token sesi di Pengaturan."); }
   void editBot(Store.Bot existing){ boolean isNew=existing==null;
     Store.Bot bot=isNew?new Store.Bot(0,"Custom bot","✨","","demo","","",""):existing;
     LinearLayout box=new LinearLayout(this);
@@ -236,12 +204,6 @@ public class MainActivity extends Activity {
     if(!isNew) b.setNeutralButton("Hapus",(d,w)->{ store.deleteBot(bot.id); current=null; refreshBots();
       if(!bots.isEmpty())current=bots.get(0); refreshBots(); showBot(); });
     b.show(); }
-  // Friendly account screen: pick a provider, tap connect, log in on the
-  // provider's official site (Google / email / other account). AllBot runs
-  // the official CLI login behind the scenes in the local terminal; the
-  // user never has to type terminal commands. Terminal is advanced-only.
-  // Status renders instantly from local cache; one background PRoot call
-  // refreshes every CLI at once (was up to 21 processes -> felt stuck).
   String[] cliCache(LocalTerm.Cli c){
     String v=store.get("cli_cache_"+c.id,"");
     if(v.isEmpty())return null; String[] f=v.split("\\|",3);
@@ -268,7 +230,6 @@ public class MainActivity extends Activity {
     box.setPadding(dp(16),dp(10),dp(16),dp(24)); sc.addView(box);
     root.addView(sc,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
     box.addView(tv("Pilih provider, lalu login seperti biasa — via Google, email, atau akun lain — di situs resmi provider. CLI resmi provider jalan di HP ini di belakang layar. Yang bertanda terbundel langsung login tanpa unduh.",13,muted,false));
-    // Terminal setup card
     LinearLayout setupCard=cardBox();
     LinearLayout.LayoutParams scp=new LinearLayout.LayoutParams(-1,-2); scp.topMargin=dp(14);
     setupCard.setLayoutParams(scp);
@@ -298,7 +259,6 @@ public class MainActivity extends Activity {
         (log,prog)->term.setup(log,prog),()->akunAi()); });
       setupCard.addView(setup); }
     box.addView(setupCard);
-    // Provider cards, instant from cache
     java.util.Map<String,TextView> pills=new HashMap<>();
     java.util.Map<String,Button> buttons=new HashMap<>();
     for(LocalTerm.Cli cli:LocalTerm.CLIS){
@@ -319,7 +279,6 @@ public class MainActivity extends Activity {
       LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.topMargin=dp(12);
       b.setLayoutParams(bp); card.addView(b); box.addView(card);
     }
-    // One background refresh for all CLIs
     if(term.ready()) new Thread(()->{ java.util.Map<String,String[]> all=term.statusAll();
       runOnUiThread(()->{ if(!"akun".equals(screen))return;
         for(LocalTerm.Cli cli:LocalTerm.CLIS){ String[] st=all.get(cli.id);
@@ -336,9 +295,6 @@ public class MainActivity extends Activity {
     more.setLayoutParams(mp);
     more.addView(tv("Lainnya",15,ink,true));
     more.addView(tv("Login OAuth eksperimental risikonya lebih tinggi. Terminal mentah hanya untuk lanjutan.",12,muted,false));
-    Button clerk=ghostBtn("Login AllBot via Google/email (Clerk, opsional)");
-    LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2); clp.topMargin=dp(10);
-    clerk.setLayoutParams(clp); clerk.setOnClickListener(v->clerkLogin()); more.addView(clerk);
     Button old=ghostBtn("Login OAuth eksperimental…");
     LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,-2); op.topMargin=dp(10);
     old.setLayoutParams(op); old.setOnClickListener(v->akunOAuth()); more.addView(old);
@@ -368,8 +324,6 @@ public class MainActivity extends Activity {
     b.setEnabled(canStart); if(!canStart)b.setAlpha(0.45f);
     b.setOnClickListener(v->connectCli(term,cli)); return b; }
   interface ProgressTask { void run(LocalTerm.Sink log,LocalTerm.Progress prog) throws Exception; }
-  // Full-screen progress: stage + percent + elapsed + cancel. Heavy work
-  // runs in background; UI never blocks or looks stuck.
   void progressScreen(String title,LocalTerm term,ProgressTask task,Runnable done){
     progressScreen(title,term,task,done,()->akunAi()); }
   void progressScreen(String title,LocalTerm term,ProgressTask task,Runnable done,Runnable back){
@@ -416,8 +370,6 @@ public class MainActivity extends Activity {
   void connectCli(LocalTerm term,LocalTerm.Cli cli){
     String[] cache=cliCache(cli);
     boolean installed=(cache!=null&&"1".equals(cache[0]))||term.cliBinaryExists(cli);
-    // Bundled CLI (license allows it) or already installed: straight to
-    // the official Google/email/device-code login, no download dialog.
     if(installed||cli.bundled){ loginCli(term,cli); return; }
     new AlertDialog.Builder(this).setTitle("Hubungkan "+cli.label)
       .setMessage("Lisensi "+cli.label+" tidak mengizinkan CLI-nya dibundel ke dalam APK, jadi AllBot mengunduhnya sekali dari sumber resmi provider (±"+cli.sizeMb+" MB). Sesudah terpasang, login resmi "+cli.label+" langsung dibuka — via Google, email, atau akun lain.\n\nSemua lokal di HP ini.")
@@ -455,10 +407,6 @@ public class MainActivity extends Activity {
       prog.on(logged?"✅ "+cli.label+" terhubung":"Login dijalankan (kode "+rc+")",100);
       if(!logged)throw new Exception("Login belum terdeteksi. Bila browser masih terbuka, selesaikan di sana, lalu cek lagi di Akun AI.");
     },()->{ refreshBots(); akunAi(); }); }
-  // After a successful official login, point the default bots at that CLI
-  // (Chief prefers Claude/Codex, Research prefers Antigravity/Gemini) so
-  // chat works immediately. A bot the user already configured to a more
-  // preferred CLI is left alone.
   void assignBotAfterLogin(String cliId){
     String[][] prefs={{"Chief","claude","codex","copilot","muse","grok","gemini","antigravity"},
                       {"Research","antigravity","gemini","codex","copilot","claude","muse","grok"}};

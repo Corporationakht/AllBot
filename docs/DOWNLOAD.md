@@ -47,9 +47,8 @@ Notes:
   `config/allbot.config.json`, or anything under `data/` — your config
   and history are created locally on first use.
 - The server binds `127.0.0.1` by default. Before exposing it to your
-  phone or the internet, enable Clerk + the email allowlist and put it
-  behind HTTPS — see [AUTH-CLERK.md](AUTH-CLERK.md). Never expose
-  local/demo mode.
+  phone or the internet, set a long random `ALLBOT_TOKEN` and put it
+  behind HTTPS. Never expose it without a token.
 - Maintainers: `node scripts/release.mjs --dry-run` previews a
   release; without `--dry-run` it writes the tarball, checksum and
   git-log release notes to `dist-release/` (git-ignored by the script

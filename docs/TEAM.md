@@ -1,20 +1,23 @@
 # Team
 
-👥 Team (sidebar) lets several signed-in people share one AllBot server
-with roles. Members and invites live in the local store
+👥 Team (sidebar) stores members, invites, and roles in the local store
 (`store.team = { members, invites }`).
+
+> AllBot has no sign-in, so every request reaches the server without an
+> email and runs as `owner`. Member, admin, and viewer roles only take
+> effect for a request that carries an email, which nothing in AllBot
+> sends today. The bot team (Chief delegating to other bots) does not
+> depend on this and always sees every bot.
 
 ## Roles
 
-Role comes from the authenticated user's email (Clerk session token;
-see [AUTH-CLERK.md](AUTH-CLERK.md)):
+Role comes from the email on the request, when there is one:
 
 | Situation | Role |
 | --- | --- |
-| Local/demo mode or legacy token (no email) | `owner` |
+| No email (local mode or `ALLBOT_TOKEN`) | `owner` |
 | Email matches a team member | that member's role |
-| First email in `ALLBOT_ALLOWED_EMAILS` | `owner` (bootstrap / lockout guard) |
-| No members yet and no allowlist | `owner` (single-user bootstrap) |
+| No members yet | `owner` (single-user bootstrap) |
 | Anyone else | `none` — may only view `/api/team` and accept an invite |
 
 - **owner / admin** — manage members & invites, see private bots,
@@ -29,12 +32,6 @@ see [AUTH-CLERK.md](AUTH-CLERK.md)):
 
 When an owner/admin first invites or manages members, they are recorded
 as a member themselves, so forming a team never locks the owner out.
-
-> If `ALLBOT_ALLOWED_EMAILS` is set, invited teammates must also be on
-> that allowlist (authentication runs before team roles), with the owner
-> first. Or leave the allowlist empty and let team roles decide — but
-> set it (or invite promptly) before exposing the server, because with
-> no members and no allowlist the first signed-in user is owner.
 
 ## Invites
 
@@ -69,4 +66,4 @@ member/viewer, and direct chat/messages/files/skills access returns
   owner/admin-only, not "only its creator").
 - Shared memory, schedules, notifications, connectors, and skills are
   server-wide, not per-member.
-- No invite emails, password resets, or SSO beyond Clerk.
+- No invite emails, password resets, or sign-in of any kind.

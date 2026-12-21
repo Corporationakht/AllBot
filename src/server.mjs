@@ -5,6 +5,7 @@ import { join, extname, basename, isAbsolute } from "node:path";
 import { loadConfig, saveConfig, botFromInput, ROOT } from "./config.mjs";
 import { ENGINES, getEngine } from "./engines.mjs";
 import { runBot, buildPrompt, checkEngine } from "./runner.mjs";
+import { installEngine, isInstalling } from "./engine-install.mjs";
 import { runChiefTurn } from "./delegate.mjs";
 import { readHistory, appendHistory, searchHistory, writeHistory } from "./history.mjs";
 import { createStore, TEMPLATES, needsApproval, nextRun, usageSummary, pickChiefBot, id, now } from "./store.mjs";
@@ -26,6 +27,7 @@ import { PROVIDER_PRESETS, normalizeProvider, publicProvider,
 import { MCP_CATALOG, normalizeMcpServer, parseMcpImport, publicMcpServer,
   testMcpServer, syncMcpConfigs, mcpEngineStatus } from "./mcp.mjs";
 import { gzipSync } from "node:zlib";
+import { pathToFileURL } from "node:url";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
@@ -38,11 +40,8 @@ const MAX_UPLOAD = 5 * 1024 * 1024;
 
 export function createAllBotServer(config = loadConfig(), options = {}) {
   const auth = loadAuthConfig(options.env || process.env);
-  const authenticate = createAuthenticator(auth, options);
+  const authenticate = createAuthenticator(auth);
   const store = createStore(options);
-  if (!auth.clerkEnabled) {
-    console.warn("⚠️  Clerk not configured — local/demo mode. Anyone who can reach this server can use your bots. Set CLERK_PUBLISHABLE_KEY (see docs/AUTH-CLERK.md) before exposing it.");
-  }
   const memoryPrompt = () => store.data.memory.length
     ? `\nShared memory about the user (use it, do not repeat it unnecessarily):\n` +
       store.data.memory.map((m) => `- ${m.text}`).join("\n") : "";
@@ -61,9 +60,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
   };
   const runTracked = async (bot, prompt, opts = {}) => {
     const full = prompt + skillPrompt(bot, skills);
-    // Attempts: chosen custom provider, fallback providers, then the
-    // bot's CLI engine + engine fallbacks. Chief delegation uses this
-    // same path, so delegated bots can run on custom providers too.
     const providerById = (pid) => store.data.providers.find((p) => p.id === pid && p.enabled);
     const attempts = [];
     if (bot.providerId && providerById(bot.providerId))
@@ -109,7 +105,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
     store.save();
     sendWebPush(store, title, body, options.fetchImpl || fetch, options.env || process.env).catch(() => {});
   };
-  // Outbound webhooks (feature 7): fire-and-forget, HMAC-signed, SSRF-guarded.
   const emitWebhook = (event, payload) => {
     deliverWebhooks(store, event, payload, options.fetchImpl || fetch).catch(() => {});
   };
@@ -147,9 +142,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       if (url.pathname === "/api/health") return send(200, { ok: true, bots: config.bots.length });
       if (url.pathname === "/api/config") return send(200, { auth: publicAuthConfig(auth) });
       const isPublicApi = url.pathname.startsWith("/api/v1/");
-      // CSRF / DNS-rebinding guard: mutations must be JSON and same-origin.
-      // /api/v1/ is exempt from host/origin checks: it is authenticated by a
-      // Bearer API token (no cookies), so external clients can call it.
       if (url.pathname.startsWith("/api/") && req.method !== "GET" && !isPublicApi) {
         const host = String(req.headers.host || "").toLowerCase();
         const allowedHosts = String((options.env || process.env).ALLBOT_ALLOWED_HOSTS || "")
@@ -162,7 +154,7 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         const origin = req.headers.origin;
         if (origin) {
           let originHost = "";
-          try { originHost = new URL(origin).host.toLowerCase(); } catch { /* reject below */ }
+          try { originHost = new URL(origin).host.toLowerCase(); } catch {}
           if (originHost !== host && !allowedHosts.includes(originHost)) {
             return send(403, { error: "Cross-origin request blocked" });
           }
@@ -176,8 +168,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       let role = "owner";
       let apiToken = null;
       if (isPublicApi) {
-        // Public API (feature 7): Bearer abt_… token only, scope-checked
-        // per endpoint below. Acts as a member (private bots stay hidden).
         apiToken = verifyApiToken(store.data.apiTokens, req.headers.authorization);
         if (!apiToken) return send(401, { error: "Valid API token required (Authorization: Bearer abt_…)" });
         apiToken.lastUsedAt = now(); store.save();
@@ -194,14 +184,12 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           if (e instanceof AuthError) return send(e.status, { error: e.message });
           throw e;
         }
-        role = roleForUser(store, user, auth);
+        role = roleForUser(store, user);
         const acceptPath = url.pathname === "/api/team/accept" && req.method === "POST";
         if (role === "none" && !acceptPath &&
             !(url.pathname === "/api/team" && req.method === "GET")) {
           return send(403, { error: "You are not on this AllBot team yet. Ask an owner/admin for an invite, then accept it in 👥 Team.", role });
         }
-        // Viewers are read-only: no chat, no config, no mutations
-        // (except accepting an invite / presence heartbeat).
         if (role === "viewer" && req.method !== "GET" && !acceptPath &&
             url.pathname !== "/api/sync/heartbeat") {
           return send(403, { error: "Viewer role is read-only", role });
@@ -220,12 +208,10 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return { ...rest, engineName: getEngine(b.engine)?.name }; };
       const workspaceDir = (bot) => isAbsolute(bot.workspace) ? bot.workspace : join(ROOT, bot.workspace);
 
-      // ---- bots ----
       if (url.pathname === "/api/bots" && req.method === "GET") return send(200, visibleBots().map(publicBot));
       if (url.pathname === "/api/bots" && req.method === "POST") {
         try {
           const bot = botFromInput(await readJson());
-          // Only owner/admin may create private bots (members could not see them).
           if (bot.visibility === "private" && !isManager(role)) bot.visibility = "shared";
           if (config.bots.some((b) => b.id === bot.id)) return send(409, { error: `A bot named "${bot.name}" already exists` });
           config.bots.push(bot); saveConfig(config, options);
@@ -249,10 +235,24 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
       if (url.pathname === "/api/engines") {
         const checks = await Promise.all(ENGINES.map(checkEngine));
-        return send(200, ENGINES.map((e, i) => ({ ...e, ...checks[i] })));
+        return send(200, ENGINES.map((e, i) => ({ ...e, ...checks[i], installing: isInstalling(e.id) })));
+      }
+      const engineInstall = url.pathname.match(/^\/api\/engines\/([a-z0-9-]+)\/install$/);
+      if (engineInstall && req.method === "POST") {
+        if (!isManager(role)) return send(403, { error: "Only owner/admin can install AI CLIs", role });
+        const engine = getEngine(engineInstall[1]);
+        if (!engine) return send(404, { error: "Unknown engine" });
+        res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
+        const line = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + "\n"); };
+        try {
+          await installEngine(engine, { onProgress: (p) => line({ type: "progress", ...p }) });
+          audit("engine-install", engine.install.npm);
+          const check = await checkEngine(engine);
+          line({ type: "done", engine: { ...engine, ...check, installing: false } });
+        } catch (e) { line({ type: "error", error: e.message }); }
+        return res.end();
       }
 
-      // ---- shared memory ----
       if (url.pathname === "/api/memory" && req.method === "GET") return send(200, store.data.memory);
       if (url.pathname === "/api/memory" && req.method === "POST") {
         const { text } = await readJson();
@@ -271,7 +271,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, { ok: true });
       }
 
-      // ---- schedules + notifications ----
       if (url.pathname === "/api/schedules" && req.method === "GET") return send(200, store.data.schedules);
       if (url.pathname === "/api/schedules" && req.method === "POST") {
         const b = await readJson();
@@ -312,7 +311,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, { ok: true });
       }
 
-      // ---- files ----
       const files = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/files(?:\/([^/]+))?$/);
       if (files) {
         const bot = config.bots.find((b) => b.id === files[1]);
@@ -352,7 +350,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         }
       }
 
-      // ---- groups ----
       if (url.pathname === "/api/groups" && req.method === "GET") {
         if (isManager(role)) return send(200, store.data.groups);
         const vis = new Set(visibleBots().map((b) => b.id));
@@ -397,7 +394,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return res.end();
       }
 
-      // ---- approvals ----
       if (url.pathname === "/api/approvals" && req.method === "GET") return send(200, store.data.approvals);
       const appr = url.pathname.match(/^\/api\/approvals\/([\w-]+)\/decide$/);
       if (appr && req.method === "POST") {
@@ -409,14 +405,13 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, a);
       }
 
-      // ---- search, sync, templates, usage ----
       if (url.pathname === "/api/search") {
         return send(200, searchHistory(url.searchParams.get("q") || "", visibleBots(), options));
       }
       if (url.pathname === "/api/sync" && req.method === "GET") {
-        return send(200, { ok: true, serverTime: now(), authMode: auth.clerkEnabled ? "clerk" : "local",
+        return send(200, { ok: true, serverTime: now(), authMode: publicAuthConfig(auth).mode,
           bots: config.bots.length, devices: store.data.devices,
-          note: "Same Clerk account + same AllBot server = same bots/history on phone and laptop. Local CLI logins stay on each device." });
+          note: "Same AllBot server = same bots/history on phone and laptop. Local CLI logins stay on each device." });
       }
       if (url.pathname === "/api/sync/heartbeat" && req.method === "POST") {
         const b = await readJson();
@@ -451,7 +446,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
 
 
-      // ---- marketplace ----
       if (url.pathname === "/api/marketplace" && req.method === "GET") {
         const items = searchMarketplace({ q: url.searchParams.get("q") || "",
           type: url.searchParams.get("type") || "" });
@@ -483,7 +477,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         } catch (e) { return send(400, { error: e.message }); }
       }
 
-      // ---- team ----
       if (url.pathname === "/api/team" && req.method === "GET") {
         return send(200, publicTeam(store, role, user));
       }
@@ -502,8 +495,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           const { invite, token } = createInvite(store,
             { email: b.email, role: b.role || "member", invitedBy: user.email || user.userId });
           store.save(); audit("team-invite", `${invite.email} as ${invite.role}`);
-          // Token is shown once; only its hash is stored. AllBot sends no
-          // email itself — share the accept link with the invitee.
           return send(201, { invite, token, acceptPath: `/?invite=${token}`,
             note: "Share this link/token with the invitee; it is shown only once and expires in 7 days. They must sign in with the invited email." });
         } catch (e) { return send(400, { error: e.message }); }
@@ -541,9 +532,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         }
       }
 
-      // ---- connectors, browser, computer, skills, backup, push, onboarding, release ----
-      // Approvals are bound to the exact action, single-use, 10-minute expiry.
-      // A bare approved:true in the same request NEVER approves itself.
       const approveGate = (kind, detail, approvalId) => {
         const action = `${kind}: ${detail}`;
         if (approvalId) {
@@ -689,7 +677,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       }
 
 
-      // ---- custom third-party providers ----
       const providerState = () => ({ providers: store.data.providers.map(publicProvider),
         presets: PROVIDER_PRESETS,
         bots: visibleBots().map((b) => ({ id: b.id, name: b.name, engine: b.engine,
@@ -764,7 +751,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         audit("provider-assign", `${bot.id}: ${bot.providerId || "cli"} ${bot.providerModel || ""}`);
         return send(200, { bot: publicBot(bot), ...providerState() });
       }
-      // ---- MCP management ----
       const mcpState = () => ({ servers: store.data.mcp.servers.map(publicMcpServer),
         catalog: MCP_CATALOG.map(({ server, ...rest }) => ({ ...rest, server: publicMcpServer(normalizeMcpServer({ name: rest.id, ...server })) })),
         engines: mcpEngineStatus(), lastSync: store.data.mcp.lastSync,
@@ -920,10 +906,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
       if (url.pathname === "/api/update-check") return send(200,
         await checkUpdate(options.version || "1.0.0", options.fetchImpl || fetch));
 
-      // ---- screen share audit (feature 5) ----
-      // The browser captures frames (getDisplayMedia, user consent) and
-      // uploads them via the bot files endpoint; every share/capture/stop
-      // and every Chief screenshot request decision lands in the audit log.
       if (url.pathname === "/api/screen/audit" && req.method === "POST") {
         const b = await readJson();
         const action = String(b.action || "");
@@ -937,7 +919,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(201, { ok: true });
       }
 
-      // ---- E2EE sync blob (feature 6): ciphertext only ----
       if (url.pathname === "/api/e2ee/blob" && req.method === "GET") {
         return send(200, { blob: store.data.e2ee,
           note: "Ciphertext only. Decrypt in the browser with your passphrase; the server cannot read it." });
@@ -955,7 +936,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, { ok: true });
       }
 
-      // ---- local analytics (feature 9) ----
       if (url.pathname === "/api/analytics" && req.method === "GET") {
         return send(200, aggregateUsage(store));
       }
@@ -966,7 +946,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return res.end(analyticsCsv(store));
       }
 
-      // ---- API tokens + webhooks management (feature 7, session auth) ----
       if (url.pathname === "/api/api-tokens" && req.method === "GET") {
         if (!isManager(role)) return send(403, { error: "Only owner/admin can view API tokens", role });
         return send(200, store.data.apiTokens.map(publicTokenRecord));
@@ -1024,7 +1003,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(200, { ok: true });
       }
 
-      // ---- public API v1 (feature 7, Bearer token + scopes) ----
       if (isPublicApi) {
         const needScope = (scope) => hasScope(apiToken, scope)
           ? null : send(403, { error: `API token lacks scope ${scope}` });
@@ -1087,7 +1065,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         return send(404, { error: "unknown /api/v1 endpoint — see docs/openapi.yaml" });
       }
 
-      // ---- chat ----
       const m = url.pathname.match(/^\/api\/bots\/([a-z0-9-]+)\/(messages|chat)$/);
       if (m) {
         const bot = config.bots.find((b) => b.id === m[1]);
@@ -1112,7 +1089,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         }
         res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
         const line = (obj) => res.write(JSON.stringify(obj) + "\n");
-        // Sensitive action gate: pause and ask the user first.
         if (needsApproval(message) && !body.approvalId) {
           const a = { id: id("apr"), botId: bot.id, action: message, status: "pending", at: now() };
           store.data.approvals.unshift(a); store.save();
@@ -1165,9 +1141,6 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
           const run = (b, prompt, { delegated = false } = {}) => runTracked(b, prompt, {
             onChunk: delegated ? undefined : (t) => line({ type: "chunk", text: t }) });
           let text;
-          // Chief may request a screenshot (feature 5): ending a reply with
-          // the marker makes the UI ask the user for consent — it never
-          // captures silently.
           const screenHint = bot.id === "chief"
             ? "[System note: if you genuinely need to see the user's screen to help, end your reply with the exact marker [[ALLBOT_SCREENSHOT]] and briefly say why. The user must approve before anything is captured.]\n"
             : "";
@@ -1206,14 +1179,13 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
         throw e;
       });
       if (!data) return send(404, { error: "not found" });
-      // Perf (feature 10): cache static assets briefly (images longer) and
-      // gzip text assets. HTML stays no-store so UI updates land at once;
-      // JS/CSS get 5 min (no content hashing yet, so keep it short).
       const ext = extname(file);
       const cache = ext === ".html" ? "no-store"
         : [".png", ".ico", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(ext)
           ? "public, max-age=86400" : "public, max-age=300";
-      const headers = { "content-type": MIME[ext] || "text/plain",
+      const type = MIME[ext] || "text/plain";
+      const textual = type.startsWith("text/") || type.includes("json") || type.includes("svg");
+      const headers = { "content-type": textual ? `${type}; charset=utf-8` : type,
         "cache-control": cache, ...SECURITY_HEADERS };
       const compressible = [".html", ".css", ".js", ".json", ".webmanifest", ".svg", ".md", ".txt"].includes(ext);
       if (compressible && data.length > 1024 &&
@@ -1234,9 +1206,12 @@ export function createAllBotServer(config = loadConfig(), options = {}) {
   return server;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 8787);
   const host = process.env.HOST || "127.0.0.1";
+  if (!["127.0.0.1", "localhost", "::1"].includes(host) && !process.env.ALLBOT_TOKEN) {
+    console.warn(`AllBot is listening on ${host} without ALLBOT_TOKEN: anyone who can reach it can use your bots.`);
+  }
   createAllBotServer().listen(port, host, () =>
     console.log(`AllBot listening on http://${host}:${port}`));
 }

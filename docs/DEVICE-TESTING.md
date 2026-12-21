@@ -37,7 +37,7 @@ ran it on that OS — CI building an artifact is **not** a device test.
 | macOS Intel (x64) | ⬜ | ⬜ | ⬜ | |
 | Android phone (Chrome, server elsewhere) | — | ⬜ | ⬜ | Needs HTTPS/localhost for install prompt |
 | iPhone/iPad (Safari, server elsewhere) | — | ⬜ | ⬜ | Add to Home Screen; manifest partly ignored by iOS |
-| VPS (systemd, `deploy/`) | ⬜ | — | — | Behind HTTPS + Clerk only, never local/demo mode |
+| VPS (systemd, `deploy/`) | ⬜ | — | — | Behind HTTPS + `ALLBOT_TOKEN` only, never without a token |
 
 ### Desktop app (Electron, `desktop/`)
 
@@ -94,7 +94,7 @@ verbatim — "mostly works" is not a result.
 - [ ] History search finds an old message
 - [ ] PWA/desktop: install, relaunch from icon, data still there
 - [ ] Restart server/app → history, memory, schedules survive
-- [ ] Clerk mode (if used): Google/email sign-in, allowlist rejects others
+- [ ] Token mode (if used): wrong or missing `ALLBOT_TOKEN` is rejected
 - [ ] Desktop only: quit kills the server child (no orphan on the port);
       second launch focuses the existing window
 

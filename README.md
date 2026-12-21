@@ -52,9 +52,9 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
 - 💬 **Real chat UI** — responsive web app / PWA with bot list, avatars,
   bubbles, streaming replies, and light/dark themes. Add it to your phone's
   home screen.
-- 🔐 **Friendly sign-in** — [Clerk](https://clerk.com) login (Google, GitHub,
-  email…) verified server-side, with an optional email allowlist so only you
-  can use your bots.
+- 🔐 **No AllBot account** — open the app and start chatting. Each AI
+  signs in through its own official CLI on your device. An optional shared
+  token (`ALLBOT_TOKEN`) guards a server you expose.
 - 🏠 **Local-first & self-hosted** — runs on your laptop, home server, or your
   own VPS. History is plain JSON on your disk. No AllBot cloud, no telemetry,
   nobody else's server in the loop.
@@ -82,8 +82,8 @@ AllBot starts with only **Chief** and **Research**, and chat opens on Chief. Use
 - 📊 **Usage & quota estimate** — runs and estimated tokens per engine,
   with optional Chief auto-pick of a freer engine over a quota you set.
   (Local estimate only — AllBot can't read provider subscription quotas.)
-- 🔄 **Phone ↔ laptop sync** — same Clerk account + your own server =
-  same bots, history, memory, and schedules on every screen.
+- 🔄 **Phone ↔ laptop sync** — point both at your own server and you get
+  the same bots, history, memory, and schedules on every screen.
 - 🔌 **Connectors** — GitHub, Telegram bot, webhook, RSS/web fetch,
   Google Gmail/Calendar/Drive (OAuth), WhatsApp Business, Zernio. Tokens
   stay on your server; sensitive actions ask approval. In chat:
@@ -140,7 +140,7 @@ Full tour with honest limits per feature: **[docs/FEATURES.md](docs/FEATURES.md)
 
 ```mermaid
 flowchart LR
-    U["👤 You<br/>sign in with Google / email (Clerk)"] --> UI["💬 AllBot chat UI<br/>web / PWA"]
+    U["👤 You<br/>open AllBot, no sign-in"] --> UI["💬 AllBot chat UI<br/>web / PWA"]
     UI --> S["🌉 AllBot server<br/>bridge only — no credentials"]
     S --> C1["claude -p …<br/>official Claude Code CLI"]
     S --> C2["codex exec …<br/>official Muse"]
@@ -150,8 +150,8 @@ flowchart LR
     C3 --> A3["Your other accounts"]
 ```
 
-1. **You sign in the friendly way.** AllBot's own login is Clerk — Google,
-   GitHub, or email, whatever you enable. No terminal typing to get in.
+1. **You just open it.** AllBot has no account of its own. On your laptop
+   the app opens straight to your bots.
 2. **The official CLI does the real work.** When you send a message, AllBot
    runs the provider's official CLI headlessly on the same machine
    (`claude -p "…"`, `codex exec "…"`, `agy -p "…"`, …). That CLI is already
@@ -241,44 +241,38 @@ Your bot team lives in `config/allbot.config.json`:
 ```
 
 Server settings come from environment variables — see
-[`.env.example`](.env.example) (`HOST`, `PORT`, Clerk keys, allowlist, …).
+[`.env.example`](.env.example) (`HOST`, `PORT`, `ALLBOT_TOKEN`, …).
 The server binds to `127.0.0.1:8787` by default.
 
-### Sign-in with Clerk (recommended before exposing)
+### Access
 
-AllBot uses [Clerk](https://clerk.com) for user sign-in: Google, GitHub,
-email, and other providers you enable in the Clerk dashboard. The free Hobby
-plan (50,000 monthly retained users, up to 3 social connections — checked
-Dec 2026) is plenty for personal use.
+AllBot has no sign-in. On `127.0.0.1` (the default, and what the desktop
+app uses) only your own machine can reach it.
+
+If you run it on a VPS or behind a tunnel, set a long random shared token
+first:
 
 ```bash
-CLERK_PUBLISHABLE_KEY=pk_…                 # from Clerk Dashboard → API keys
-ALLBOT_ALLOWED_EMAILS=you@example.com      # only these emails may use your bots
-npm start
+ALLBOT_TOKEN=a-long-random-secret npm start
 ```
 
-Sessions are verified server-side (RS256 against Clerk's JWKS, issuer /
-expiry / authorized-party checks, optional email allowlist). Without Clerk,
-AllBot runs in a local/demo mode with a loud warning — fine on `127.0.0.1`,
-**never expose it that way**. The legacy `ALLBOT_TOKEN` shared token still
-works as an alternative. Full guide (Bahasa Indonesia):
-[docs/AUTH-CLERK.md](docs/AUTH-CLERK.md).
+The web UI asks for the token once per browser session and sends it as the
+`x-allbot-token` header. The server prints a warning if it listens on a
+non-local address without a token.
 
 ### Deploy on your own VPS
 
 [`deploy/`](deploy/) contains a systemd unit and an install script for
 Ubuntu. Keep the bind on `127.0.0.1`, put it behind your reverse proxy or
-tunnel with HTTPS, enable Clerk sign-in + email allowlist, and only then
-expose it. Sign in to each engine CLI as the service user afterwards
+tunnel with HTTPS, set `ALLBOT_TOKEN`, and only then expose it. Sign in to each engine CLI as the service user afterwards
 (device-code / `--no-browser` flows where available).
 
 ### Use it on your phone
 
 - **Web / PWA (recommended today):** open your server URL on your phone and
   choose "Add to Home screen". You get the full chat UI, streaming included.
-  Sign in with the same Clerk account as on your laptop and everything
-  syncs — bots, history, memory, schedules — because it all lives on your
-  one server (the 🔄 Sync panel shows devices seen). Provider CLI sign-ins
+  Bots, history, memory, and schedules all live on your one server, so
+  every device sees the same thing (the 🔄 Sync panel shows devices seen). Provider CLI sign-ins
   stay on the server machine, where the bots actually run.
 - **Android app — 🧪 experimental / beta:** a native APK (no WebView) is in
   [`android/`](android/). Since 1.0.0 it is ready to use: the local
@@ -305,9 +299,9 @@ expose it. Sign in to each engine CLI as the service user afterwards
 - **Your data stays yours.** Chat history is plain JSON in `data/history/`,
   and memory/schedules/groups/approvals/usage in `data/allbot-store.json`,
   on your machine. No analytics, no telemetry, no third-party calls except
-  Clerk (sign-in) and the providers you connected.
-- **Access control.** Clerk sign-in verified server-side + optional email
-  allowlist; legacy shared token (`ALLBOT_TOKEN`) still supported.
+  the providers you connected.
+- **Access control.** Local-only by default; a shared token
+  (`ALLBOT_TOKEN`) guards a server you expose.
 
 ## ⚠️ Subscription risk (read this)
 
@@ -336,7 +330,6 @@ belong to their owners.
 ## Roadmap
 
 - [x] MVP: bot roster, streaming chat, engine registry, history, PWA UI
-- [x] Clerk sign-in (Google/GitHub/email) + email allowlist
 - [x] Chief-bot delegation: Chief assigns subtasks to Research/custom bots
 - [x] Shared memory injected into every bot's prompt
 - [x] Group chat: several bots in one room, Chief moderating
@@ -345,7 +338,7 @@ belong to their owners.
 - [x] Voice input + spoken replies (browser speech APIs)
 - [x] Action approvals for sensitive requests (send/post/delete/pay…)
 - [x] History search across bots, bot templates
-- [x] Phone ↔ laptop sync via Clerk + your own server
+- [x] Phone ↔ laptop sync via your own server
 - [x] Usage/quota estimate + Chief auto-pick of a freer engine
 - [x] Connectors, browser agent, safe computer control, skills
 - [x] Onboarding, Web Push, backup export/import, engine fallback
@@ -363,7 +356,6 @@ Full list: [docs/ROADMAP.md](docs/ROADMAP.md).
 |---|---|
 | [docs/FEATURES.md](docs/FEATURES.md) | Every feature, how it works, honest limits |
 | [docs/ENGINES.md](docs/ENGINES.md) | Every AI you can sign in to, how, and vendor links |
-| [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md) | Clerk sign-in setup (Bahasa Indonesia) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the server, runner, and auth fit together |
 | [docs/TERMINAL-LOKAL.md](docs/TERMINAL-LOKAL.md) | 🧪 Android beta: local terminal on your phone |
 | [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md) | ⚠️ Experimental subscription OAuth + risks |

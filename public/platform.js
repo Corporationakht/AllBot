@@ -1,5 +1,3 @@
-/* AllBot platform: connectors, browser, computer, skills, onboarding,
-   push, backup, fallback, update check. Uses helpers from features.js. */
 const PJ = (path, opts={}) => j(path, opts);
 const pre = (x) => `<pre class="tool-out">${escF(typeof x==="string"?x:JSON.stringify(x,null,2))}</pre>`;
 async function confirmRun(title, fn){
@@ -16,7 +14,6 @@ async function gated(path, payload){
   return r;
 }
 
-/* connectors */
 F("#connectorsBtn").onclick = async () => {
   const list = await PJ("/api/connectors");
   const body = openFeature("🔌 Connectors",
@@ -57,7 +54,6 @@ F("#connectorsBtn").onclick = async () => {
   });
 };
 
-/* browser agent */
 F("#browserBtn").onclick = () => {
   const body=openFeature("🌐 Browser agent",
     `<p class="muted">Open a page, read its text/links/forms. Form submit asks approval. In chat: <code>/browse https://…</code></p>
@@ -80,7 +76,6 @@ F("#browserBtn").onclick = () => {
     }catch(e){ out.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }};
 };
 
-/* computer control */
 F("#computerBtn").onclick = async () => {
   const [cmds,audit]=await Promise.all([PJ("/api/computer/commands"),PJ("/api/audit")]);
   const body=openFeature("🖥️ Computer control",
@@ -94,7 +89,6 @@ F("#computerBtn").onclick = async () => {
     catch(e){ out.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }});
 };
 
-/* skills */
 async function skillInstallStream(path,payload,onEvent){
   const r=await api(path,{method:"POST",body:JSON.stringify(payload)});
   if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||r.status);
@@ -193,7 +187,6 @@ F("#skillsBtn").onclick = async () => {
     }catch(e){ cb.checked=!cb.checked; progress.innerHTML=`<p class="error-text">${escF(e.message)}</p>`; }});
 };
 
-/* backup, push, update, fallback */
 F("#backupBtn").onclick = async () => {
   const [push,fb]=await Promise.all([PJ("/api/push/config"),PJ("/api/fallbacks")]);
   const body=openFeature("💾 Backup, notifications & updates",
@@ -236,13 +229,12 @@ F("#backupBtn").onclick = async () => {
     out.innerHTML=pre(await PJ("/api/update-check"));};
 };
 
-/* onboarding */
 async function maybeOnboarding(){
   try{
     const state=await PJ("/api/onboarding");
     if(state.done||localStorage.getItem("allbot-onboarded")) return;
     const body=openFeature("👋 Welcome to AllBot",
-      `<p>1. Sign in the friendly way (Google / GitHub / email via Clerk, or local mode).</p>
+      `<p>1. Open AllBot on your own device. No AllBot account needed.</p>
        <p>2. Connect your AI accounts — official CLIs sign in locally on your device.</p>
        <p>3. Chat starts with <strong>Chief</strong>; Chief delegates to Research and your custom bots.</p>
        <p>4. Add a template bot or press ＋ Custom bot when ready.</p>
@@ -260,10 +252,8 @@ async function maybeOnboarding(){
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 setTimeout(maybeOnboarding,1500);
 
-/* marketplace + team (labels via i18n.js when present) */
 const TI = (key, fallback) => window.AllBotI18n?.t(key, fallback) ?? fallback;
 
-/* marketplace: curated skills (GitHub) + built-in connectors, one-click install */
 F("#marketplaceBtn").onclick = async () => {
   const body = openFeature(TI("marketplaceTitle", "🛍️ Marketplace"),
     `<p class="muted">Curated catalog. Skills install from their public GitHub repo
@@ -343,7 +333,6 @@ F("#marketplaceBtn").onclick = async () => {
   await load();
 };
 
-/* team: members, invites (token shown once), roles, bot visibility */
 async function openTeam(prefillToken = "") {
   const [team, botList] = await Promise.all([PJ("/api/team"), PJ("/api/bots").catch(() => [])]);
   const manager = team.role === "owner" || team.role === "admin";
@@ -439,6 +428,5 @@ async function openTeam(prefillToken = "") {
   });
 }
 F("#teamBtn").onclick = () => openTeam().catch((e) => alert(e.message));
-/* Invite link (/?invite=TOKEN): open Team with the token prefilled. */
 const inviteParam = new URLSearchParams(location.search).get("invite");
 if (inviteParam) setTimeout(() => openTeam(inviteParam).catch(() => {}), 800);

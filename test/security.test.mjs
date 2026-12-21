@@ -14,10 +14,10 @@ test("SSRF guard blocks private/local/metadata", async () => {
 });
 
 test("CLI env strips server secrets", () => {
-  const env = cliEnv({}, { PATH: "/bin", HOME: "/home/u", CLERK_SECRET_KEY: "x",
+  const env = cliEnv({}, { PATH: "/bin", HOME: "/home/u", SESSION_SECRET: "x",
     ALLBOT_TOKEN: "y", VAPID_PRIVATE_KEY: "z", MY_API_KEY: "k", LANG: "id" });
   assert.equal(env.PATH, "/bin");
-  assert.equal(env.CLERK_SECRET_KEY, undefined);
+  assert.equal(env.SESSION_SECRET, undefined);
   assert.equal(env.ALLBOT_TOKEN, undefined);
   assert.equal(env.MY_API_KEY, undefined);
 });

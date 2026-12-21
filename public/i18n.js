@@ -1,14 +1,7 @@
-/* AllBot i18n: en + id full for the main UI labels, es + ja for the main
-   labels too (missing keys fall back to English). Static labels use
-   data-i18n / data-i18n-placeholder / data-i18n-title in index.html;
-   dynamic dialogs call AllBotI18n.t(key, fallback). Choice is saved in
-   localStorage ("allbot-language") and applied on load. */
 (function () {
   const dictionaries = {
     en: {
       tagline: "One app, every AI you own",
-      loginTag: "One app, every AI you own. Sign in the friendly way to chat with your team.",
-      signOutOther: "Sign out and use another account",
       searchBots: "Search bots  (Ctrl+K)",
       yourTeam: "Your AI team",
       customBot: "＋ Custom bot",
@@ -47,6 +40,8 @@
       marketplaceTitle: "🛍️ Marketplace", teamTitle: "👥 Team",
       searchMarketplace: "Search skills & connectors…",
       all: "All", install: "Install", installed: "✅ Installed",
+      engineReady: "Ready", engineNotInstalled: "Not installed", engineInstalling: "Installing", engineHowTo: "How to install",
+      engineInstallStopped: "Install stopped before it finished.", engineInstalledLog: "installed. Sign in by running it once.", engineNotFoundLog: "installed, but AllBot cannot find it yet. Restart AllBot.",
       enabled: "✅ Enabled", connected: "✅ Connected", curated: "curated",
       invite: "Invite", acceptInvite: "Accept invite",
       members: "Members", pendingInvites: "Pending invites",
@@ -54,8 +49,6 @@
     },
     id: {
       tagline: "Satu aplikasi, semua AI milikmu",
-      loginTag: "Satu aplikasi, semua AI milikmu. Masuk dengan cara yang ramah untuk mengobrol dengan timmu.",
-      signOutOther: "Keluar dan pakai akun lain",
       searchBots: "Cari bot  (Ctrl+K)",
       yourTeam: "Tim AI kamu",
       customBot: "＋ Bot khusus",
@@ -94,6 +87,8 @@
       marketplaceTitle: "🛍️ Marketplace", teamTitle: "👥 Tim",
       searchMarketplace: "Cari skill & konektor…",
       all: "Semua", install: "Pasang", installed: "✅ Terpasang",
+      engineReady: "Siap", engineNotInstalled: "Belum terpasang", engineInstalling: "Memasang", engineHowTo: "Cara pasang",
+      engineInstallStopped: "Pemasangan berhenti sebelum selesai.", engineInstalledLog: "terpasang. Login dengan menjalankannya sekali.", engineNotFoundLog: "terpasang, tapi AllBot belum menemukannya. Mulai ulang AllBot.",
       enabled: "✅ Aktif", connected: "✅ Terhubung", curated: "kurasi",
       invite: "Undang", acceptInvite: "Terima undangan",
       members: "Anggota", pendingInvites: "Undangan menunggu",
@@ -101,8 +96,6 @@
     },
     es: {
       tagline: "Una app, todas tus IA",
-      loginTag: "Una app, todas tus IA. Inicia sesión de forma sencilla para chatear con tu equipo.",
-      signOutOther: "Cerrar sesión y usar otra cuenta",
       searchBots: "Buscar bots  (Ctrl+K)",
       yourTeam: "Tu equipo de IA",
       customBot: "＋ Bot personalizado",
@@ -136,6 +129,8 @@
       marketplaceTitle: "🛍️ Marketplace", teamTitle: "👥 Equipo",
       searchMarketplace: "Buscar habilidades y conectores…",
       all: "Todo", install: "Instalar", installed: "✅ Instalado",
+      engineReady: "Listo", engineNotInstalled: "No instalado", engineInstalling: "Instalando", engineHowTo: "Cómo instalar",
+      engineInstallStopped: "La instalación se detuvo antes de terminar.", engineInstalledLog: "instalado. Inicia sesión ejecutándolo una vez.", engineNotFoundLog: "instalado, pero AllBot aún no lo encuentra. Reinicia AllBot.",
       enabled: "✅ Activado", connected: "✅ Conectado", curated: "curado",
       invite: "Invitar", acceptInvite: "Aceptar invitación",
       members: "Miembros", pendingInvites: "Invitaciones pendientes",
@@ -143,8 +138,6 @@
     },
     ja: {
       tagline: "1つのアプリで、あなたのAIすべて",
-      loginTag: "1つのアプリで、あなたのAIすべて。手軽にサインインしてチームとチャットしましょう。",
-      signOutOther: "サインアウトして別のアカウントを使う",
       searchBots: "ボットを検索  (Ctrl+K)",
       yourTeam: "あなたのAIチーム",
       customBot: "＋ カスタムボット",
@@ -178,6 +171,8 @@
       marketplaceTitle: "🛍️ マーケットプレイス", teamTitle: "👥 チーム",
       searchMarketplace: "スキルとコネクタを検索…",
       all: "すべて", install: "インストール", installed: "✅ インストール済み",
+      engineReady: "準備完了", engineNotInstalled: "未インストール", engineInstalling: "インストール中", engineHowTo: "インストール方法",
+      engineInstallStopped: "完了前にインストールが止まりました。", engineInstalledLog: "をインストールしました。一度実行してサインインしてください。", engineNotFoundLog: "をインストールしましたが、まだ見つかりません。AllBot を再起動してください。",
       enabled: "✅ 有効", connected: "✅ 接続済み", curated: "厳選",
       invite: "招待", acceptInvite: "招待を受け入れる",
       members: "メンバー", pendingInvites: "保留中の招待",
@@ -193,7 +188,7 @@
       const nav = String(navigator.language || "").slice(0, 2).toLowerCase();
       if (LANGUAGES.includes(nav)) current = nav;
     }
-  } catch { /* storage unavailable */ }
+  } catch {}
 
   const t = (key, fallback) =>
     dictionaries[current]?.[key] ?? dictionaries.en[key] ?? fallback ?? key;
@@ -222,7 +217,7 @@
   function setLanguage(lang) {
     if (!LANGUAGES.includes(lang)) return current;
     current = lang;
-    try { localStorage.setItem("allbot-language", lang); } catch { /* ignore */ }
+    try { localStorage.setItem("allbot-language", lang); } catch {}
     apply();
     return current;
   }

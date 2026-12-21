@@ -17,7 +17,7 @@ Keep PRs small and focused — one topic per PR. See CONTRIBUTING.md.
 - [ ] `npm test` passes
 - [ ] Added/updated tests for new behavior (or explained why not)
 - [ ] Docs updated in this PR where behavior changed
-      (`docs/ENGINES.md` for engines, `docs/AUTH-CLERK.md` for auth)
+      (`docs/ENGINES.md` for engines)
 - [ ] No secrets committed or pasted (`.env`, tokens, API keys,
       `config/allbot.config.json`) — placeholders only in examples
 - [ ] Official CLIs/APIs only: no token scraping, credential copying, or

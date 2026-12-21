@@ -16,7 +16,7 @@ AllBot cloud.
 | Group chat with Chief as moderator | 👥 Group chat | ✅ |
 | Action approvals for sensitive requests | ✅ Approvals | ✅ keyword-based |
 | History search across bots | 🔍 Search history | ✅ |
-| Phone ↔ laptop sync (Clerk + your server) | 🔄 Sync panel | ✅ same-server |
+| Phone ↔ laptop sync (your own server) | 🔄 Sync panel | ✅ same-server |
 | Bot templates | 🧩 Templates | ✅ |
 | Usage / quota estimate + Chief auto-pick | 📊 Usage & quota panel | ✅ estimate only |
 | Connectors (GitHub/Telegram/webhook/RSS/Google/WhatsApp/Zernio) | 🔌 Connectors | ✅ token/OAuth, approval for sensitive |
@@ -145,7 +145,7 @@ The 📎 button in the composer uploads a file to the current bot's workspace
 - The UI attaches **one file at a time** (you can attach several in a row;
   the server accepts up to 5 per message). Uploading the same filename
   again overwrites it. There is no delete button for bot files yet.
-- Downloads go through the authenticated API, so Clerk/token mode works.
+- Downloads go through the API, so token mode works.
 
 ## Voice input + spoken replies 🎤 🔊
 
@@ -220,8 +220,8 @@ newest first (up to 100 matches), showing which bot and who said it.
 ## Phone ↔ laptop sync 🔄
 
 Sync works the self-hosted way: **one AllBot server, many screens.**
-Run AllBot on your VPS/home server, sign in with the **same Clerk account**
-on phone and laptop, and both see the same bots, histories, memory,
+Run AllBot on your VPS/home server, open it from phone and laptop, and
+both see the same bots, histories, memory,
 schedules, groups, and files — because they all live on that server.
 The **🔄 Sync** panel shows the auth mode, bot count, and devices seen
 recently (each browser sends a lightweight "Phone"/"Laptop" heartbeat).
@@ -233,10 +233,10 @@ recently (each browser sends a lightweight "Phone"/"Laptop" heartbeat).
   the UI can't chat.
 - Provider CLI sign-ins live **on the server machine** (that's where bots
   run); your phone/laptop don't need the CLIs, but the server does.
-- Before exposing your server to your phone, enable Clerk + the email
-  allowlist and put it behind HTTPS (reverse proxy/tunnel) — see
-  [AUTH-CLERK.md](AUTH-CLERK.md). Never expose local/demo mode.
-- AllBot is single-team: every allowlisted user shares the same bots and
+- Before exposing your server to your phone, set a long random
+  `ALLBOT_TOKEN` and put it behind HTTPS (reverse proxy/tunnel). Never
+  expose it without a token.
+- AllBot is single-team: everyone who can open the server shares the same bots and
   memory. Per-user rosters are on the roadmap.
 
 ## Bot templates 🧩

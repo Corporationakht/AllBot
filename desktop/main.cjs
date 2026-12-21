@@ -1,20 +1,3 @@
-// AllBot Desktop — Electron shell around the local AllBot server.
-//
-// Security posture:
-// - contextIsolation: true, nodeIntegration: false, sandbox: true.
-// - No preload script: the renderer gets zero Node/Electron surface.
-// - The server binds to 127.0.0.1 on a random free port, exactly like
-//   `npm start`, only the port is picked for you.
-// - In-window navigation is locked to the local server origin; other
-//   https links open in the system browser. Clerk sign-in popups are
-//   allowed as child windows with the same locked-down preferences.
-//
-// Data location:
-// - Dev (running from the repo): uses the repo root, same as `npm start`.
-// - Packaged: the bundled server tree is copied to
-//   <userData>/allbot-app on every launch (code + UI refreshed), while
-//   config/allbot.config.json and data/ are preserved across upgrades.
-//   The install directory / asar is never written to.
 "use strict";
 
 const { app, BrowserWindow, dialog, shell, Menu } = require("electron");
@@ -32,8 +15,6 @@ let serverLog = "";
 const isDev = !app.isPackaged;
 
 function bundledAppDir() {
-  // Packaged: extraResources land in process.resourcesPath/allbot-app.
-  // Dev: the repo root is one level up from desktop/.
   return isDev
     ? path.resolve(__dirname, "..")
     : path.join(process.resourcesPath, "allbot-app");
@@ -46,7 +27,6 @@ function resolveServerRoot() {
   const target = path.join(app.getPath("userData"), "allbot-app");
   const source = bundledAppDir();
   fs.mkdirSync(target, { recursive: true });
-  // Refresh code/UI, preserve user state (real config + data/).
   fs.cpSync(source, target, {
     recursive: true,
     force: true,
@@ -102,9 +82,6 @@ async function startServer() {
   const port = Number(process.env.ALLBOT_PORT || (await freePort()));
   serverOrigin = `http://127.0.0.1:${port}`;
 
-  // Run the server with Electron's bundled Node (no system Node needed).
-  // Provider CLIs (claude/codex/…) are still spawned by the server from
-  // the user's PATH, exactly as with `npm start`.
   serverChild = spawn(process.execPath, [entry], {
     cwd: root,
     env: {
@@ -122,7 +99,7 @@ async function startServer() {
   serverChild.stdout.on("data", capture);
   serverChild.stderr.on("data", capture);
   serverChild.once("exit", (code) => {
-    if (!app.isQuitting && code !== 0 && code !== null) {
+    if (!app.isQuitting) {
       dialog.showErrorBox(
         "AllBot server stopped",
         `The local AllBot server exited (code ${code}).\n\n${serverLog || "(no output)"}`,
@@ -138,20 +115,6 @@ function isLocalUrl(url) {
   return serverOrigin !== null && url.startsWith(serverOrigin);
 }
 
-function isClerkUrl(url) {
-  try {
-    const { protocol, hostname } = new URL(url);
-    return (
-      protocol === "https:" &&
-      (hostname.endsWith(".clerk.accounts.dev") ||
-        hostname === "clerk.com" ||
-        hostname.endsWith(".clerk.com"))
-    );
-  } catch {
-    return false;
-  }
-}
-
 function createWindow(origin) {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -165,13 +128,11 @@ function createWindow(origin) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      // No preload: the page is the plain AllBot web UI.
     },
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isLocalUrl(url) || isClerkUrl(url)) {
-      // Child window (e.g. Clerk OAuth popup) with the same lockdown.
+    if (isLocalUrl(url)) {
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
@@ -189,7 +150,7 @@ function createWindow(origin) {
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!isLocalUrl(url) && !isClerkUrl(url)) {
+    if (!isLocalUrl(url)) {
       event.preventDefault();
       if (url.startsWith("https://")) shell.openExternal(url);
     }
@@ -233,7 +194,6 @@ if (!app.requestSingleInstanceLock()) {
     }
 
     app.on("activate", () => {
-      // macOS: re-create the window when the dock icon is clicked.
       if (BrowserWindow.getAllWindows().length === 0 && serverOrigin) {
         createWindow(serverOrigin).catch(() => app.quit());
       }

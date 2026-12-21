@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-let bots = [], engines = [], current = null, authMode = "local", clerk = null, initialized = false, busy = false;
+let bots = [], engines = [], current = null, authMode = "local", initialized = false, busy = false;
 const token = () => sessionStorage.getItem("allbot-token") || "";
 const PALETTE = [
   "linear-gradient(135deg,#6d4aff,#3b5bff)", "linear-gradient(135deg,#00b3a4,#0a9d74)",
@@ -8,7 +8,6 @@ const PALETTE = [
 ];
 const botColor = (bot) => PALETTE[[...bot.id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 const engineOf = (bot) => engines.find((e) => e.id === bot.engine);
-// Owner-supplied bot artwork (public/bots/*.png); emoji stays as fallback.
 const BOT_ICON_ALIASES = { content: "konten", writer: "penulis",
   "research-plus": "research", riset: "research", ketua: "chief" };
 function botIcon(bot) {
@@ -29,7 +28,6 @@ function paintAvatar(el, bot) {
 }
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-/* ---------- theme ---------- */
 const themeBtn = $("#theme");
 function paintTheme() {
   themeBtn.textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙";
@@ -44,83 +42,24 @@ document.documentElement.dataset.theme = localStorage.getItem("allbot-theme") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 paintTheme();
 
-/* ---------- api + auth (Clerk friendly login, unchanged flow) ---------- */
-async function headers() {
-  const h = { "content-type": "application/json", "x-allbot-token": token() };
-  if (clerk?.session) h.authorization = `Bearer ${await clerk.session.getToken()}`;
-  return h;
+function headers() {
+  return { "content-type": "application/json", "x-allbot-token": token() };
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { ...(await headers()), ...(opts.headers || {}) } });
+  const res = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
   if (res.status === 401 && authMode === "token") {
     const t = prompt("AllBot token:");
     if (t) { sessionStorage.setItem("allbot-token", t); return api(path, opts); }
   }
-  if ((res.status === 401 || res.status === 403) && authMode === "clerk") {
-    const { error } = await res.clone().json().catch(() => ({}));
-    showLogin(error || "Please sign in again.");
-  }
   return res;
-}
-
-function loadScript(src, attrs = {}) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = src; s.async = true; s.crossOrigin = "anonymous";
-    Object.entries(attrs).forEach(([k, v]) => s.setAttribute(k, v));
-    s.onload = resolve; s.onerror = () => reject(new Error(`Failed to load ${src}`));
-    document.head.append(s);
-  });
-}
-
-function showLogin(error = "") {
-  $("#loginScreen").hidden = false;
-  document.body.classList.add("signed-out");
-  $("#loginError").textContent = error;
-  $("#loginLogout").hidden = !clerk?.user;
-  if (clerk && !clerk.user) {
-    $("#clerkSignIn").innerHTML = "";
-    clerk.mountSignIn($("#clerkSignIn"), { fallbackRedirectUrl: location.href });
-  }
-}
-
-function showApp() {
-  $("#loginScreen").hidden = true;
-  document.body.classList.remove("signed-out");
-  const user = clerk?.user;
-  $("#userBar").hidden = !user;
-  if (user) {
-    $("#userAvatar").src = user.imageUrl || "";
-    $("#userName").textContent = user.fullName || user.username || "Signed in";
-    $("#userEmail").textContent = user.primaryEmailAddress?.emailAddress || "";
-  }
 }
 
 async function initAuth() {
   const { auth } = await (await fetch("/api/config")).json();
   authMode = auth.mode;
-  if (auth.warning) { $("#authWarning").hidden = false; $("#authWarning").textContent = "⚠️ " + auth.warning; }
-  if (authMode !== "clerk") return true;
-  const host = new URL(auth.clerkFrontendApiUrl).host;
-  await Promise.all([
-    loadScript(`https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`,
-      { "data-clerk-publishable-key": auth.clerkPublishableKey }),
-    loadScript(`https://${host}/npm/@clerk/ui@1/dist/ui.browser.js`),
-  ]);
-  clerk = window.Clerk;
-  await clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-  clerk.addListener(({ user }) => { if (user && !initialized) { showApp(); init(); } });
-  if (!clerk.user) { showLogin(); return false; }
-  showApp();
-  return true;
 }
 
-const signOut = async () => { await clerk?.signOut(); location.reload(); };
-$("#logoutBtn").onclick = signOut;
-$("#loginLogout").onclick = signOut;
-
-/* ---------- activity feed (right panel) ---------- */
 function logActivity(text) {
   const list = $("#activity");
   list.querySelector(".muted")?.remove();
@@ -134,7 +73,6 @@ function logActivity(text) {
   while (list.children.length > 12) list.lastChild.remove();
 }
 
-/* ---------- messages ---------- */
 function renderRich(el, text) {
   el.innerHTML = esc(text)
     .replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.replace(/^\n/, "")}</code></pre>`)
@@ -178,7 +116,6 @@ function paintSuggestions(show) {
   }
 }
 
-/* ---------- bots, engines, workspace ---------- */
 function paintBotStatus() {
   const pill = $("#botStatus");
   if (!current) { pill.hidden = true; return; }
@@ -187,6 +124,8 @@ function paintBotStatus() {
   pill.textContent = !e ? (current.engineName || current.engine)
     : e.installed ? `● ${e.name} ready` : `○ ${e.name} not installed`;
   pill.classList.toggle("on", !!e?.installed);
+  const fix = $("#botInstall");
+  if (fix) fix.hidden = !e || e.installed || (!e.install && !e.docs);
 }
 
 function paintWorkspace() {
@@ -227,14 +166,67 @@ function paintBots(filter = "") {
   if (current) picker.value = current.id;
 }
 
+const tr = (key, fallback) => window.AllBotI18n?.t(key, fallback) ?? fallback;
+const installs = {};
+
 function engineRow(e) {
   const row = document.createElement("div");
   row.className = "engine";
-  row.innerHTML = `<span class="dot${e.installed ? " on" : ""}"></span><span class="meta"><strong></strong><small></small></span><span class="pill${e.installed ? " on" : ""}">${e.installed ? "Ready" : "Not installed"}</span>`;
+  const job = installs[e.id];
+  row.innerHTML = `<span class="dot${e.installed ? " on" : ""}"></span><span class="meta"><strong></strong><small></small></span>`;
   row.querySelector("strong").textContent = e.name;
-  row.querySelector("small").textContent = e.version || e.login || e.status || "";
+  const small = row.querySelector("small");
+  small.textContent = e.version || e.login || e.status || "";
   row.title = e.login || "";
+  if (e.installed) {
+    const pill = document.createElement("span");
+    pill.className = "pill on"; pill.textContent = tr("engineReady", "Ready");
+    row.append(pill);
+  } else if (job) {
+    row.classList.add("installing");
+    const secs = Math.round((Date.now() - job.started) / 1000);
+    small.textContent = job.error ? job.error : `${tr("engineInstalling", "Installing")} · ${secs}s · ${job.message || ""}`;
+    if (job.error) {
+      small.classList.add("error-text");
+      const retry = document.createElement("button");
+      retry.className = "ghost-btn small"; retry.type = "button";
+      retry.textContent = tr("install", "Install");
+      retry.onclick = () => installEngineUi(e);
+      row.append(retry);
+    } else {
+      const bar = document.createElement("span");
+      bar.className = "install-bar"; bar.setAttribute("aria-hidden", "true");
+      row.append(bar);
+    }
+  } else if (e.install) {
+    const btn = document.createElement("button");
+    btn.className = "ghost-btn small"; btn.type = "button";
+    btn.textContent = tr("install", "Install");
+    btn.setAttribute("aria-label", `${tr("install", "Install")} ${e.name}`);
+    btn.onclick = () => installEngineUi(e);
+    row.append(btn);
+  } else if (e.docs) {
+    const link = document.createElement("a");
+    link.className = "ghost-btn small"; link.href = `https://${e.docs}`;
+    link.target = "_blank"; link.rel = "noopener";
+    link.textContent = tr("engineHowTo", "How to install");
+    row.append(link);
+  } else {
+    const pill = document.createElement("span");
+    pill.className = "pill"; pill.textContent = tr("engineNotInstalled", "Not installed");
+    row.append(pill);
+  }
   return row;
+}
+
+function paintEngines() {
+  for (const id of ["#enginesList", "#enginesDialogList"]) {
+    const box = $(id); if (!box) continue;
+    box.innerHTML = "";
+    engines.forEach((e) => box.append(engineRow(e)));
+  }
+  paintBots($("#search").value);
+  paintBotStatus();
 }
 
 async function loadEngines() {
@@ -242,13 +234,42 @@ async function loadEngines() {
     const data = await (await api("/api/engines")).json();
     if (!Array.isArray(data)) return;
     engines = data;
-    for (const id of ["#enginesList", "#enginesDialogList"]) {
-      const box = $(id); box.innerHTML = "";
-      engines.forEach((e) => box.append(engineRow(e)));
+    paintEngines();
+  } catch {}
+}
+
+async function installEngineUi(e) {
+  installs[e.id] = { started: Date.now(), message: "" };
+  paintEngines();
+  const tick = setInterval(paintEngines, 1000);
+  try {
+    const res = await api(`/api/engines/${e.id}/install`, { method: "POST", body: "{}" });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", finished = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const evt = JSON.parse(line);
+        if (evt.type === "progress") installs[e.id].message = evt.message;
+        if (evt.type === "error") throw new Error(evt.error);
+        if (evt.type === "done") finished = evt.engine;
+      }
     }
-    paintBots($("#search").value);
-    paintBotStatus();
-  } catch { /* panel keeps its placeholder */ }
+    if (!finished) throw new Error(tr("engineInstallStopped", "Install stopped before it finished."));
+    delete installs[e.id];
+    engines = engines.map((x) => (x.id === finished.id ? finished : x));
+    logActivity(`${finished.name} ${finished.installed ? tr("engineInstalledLog", "installed. Sign in by running it once.") : tr("engineNotFoundLog", "installed, but AllBot cannot find it yet. Restart AllBot.")}`);
+  } catch (err) {
+    installs[e.id] = { ...installs[e.id], error: String(err.message || err) };
+  } finally {
+    clearInterval(tick);
+    paintEngines();
+  }
 }
 
 async function selectBot(bot) {
@@ -279,12 +300,10 @@ async function init() {
   if (!Array.isArray(bots)) { initialized = false; bots = []; return; }
   paintBots();
   loadEngines();
-  // Chat always starts with Chief; the user can switch bots any time.
   const start = bots.find((b) => b.id === "chief") || bots[0];
   if (start) selectBot(start);
 }
 
-/* ---------- composer ---------- */
 const input = $("#input");
 function autosize() {
   input.style.height = "auto";
@@ -347,7 +366,6 @@ $("#composer").onsubmit = async (ev) => {
         const evt = JSON.parse(line);
         if (evt.type === "delegation") {
           delegationCard(evt);
-          // Keep Chief's reply bubble below the delegation cards.
           $("#messages").append(reply.parentElement);
           logActivity(`Chief → ${evt.botName}: ${evt.status}`);
         }
@@ -366,7 +384,6 @@ $("#composer").onsubmit = async (ev) => {
   }
 };
 
-/* ---------- chrome: search, dialogs, panel, shortcuts ---------- */
 $("#search").addEventListener("input", (e) => paintBots(e.target.value));
 $("#botPicker").onchange = (e) => {
   const bot = bots.find((b) => b.id === e.target.value);
@@ -378,10 +395,10 @@ $("#panelToggle").onclick = () => {
   else document.body.classList.toggle("panel-hidden");
 };
 $("#enginesBtn").onclick = () => { loadEngines(); $("#enginesDialog").showModal(); };
+$("#botInstall").onclick = () => { loadEngines(); $("#enginesDialog").showModal(); };
 $("#refreshEngines").onclick = loadEngines;
 $("#terminalBtn").onclick = () => $("#terminalDialog").showModal();
 $("#shortcutsBtn").onclick = () => $("#shortcutsDialog").showModal();
-/* ---------- custom bot form + bot settings (swap engine/model) ---------- */
 let editingBot = null;
 async function fillEngineOptions(selected) {
   if (!engines.length) await loadEngines();
@@ -449,8 +466,6 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-/* Lazy-load extras (live voice/screen/E2EE/API/analytics) on first use so
-   the initial page stays light (feature 10). */
 window.__allbotBusy = () => busy;
 let extrasPromise = null;
 function loadExtras() {
@@ -467,7 +482,7 @@ function loadExtras() {
 }
 document.querySelectorAll("[data-lazy]").forEach((btn) => {
   btn.addEventListener("click", async () => {
-    if (btn.dataset.loaded) return; // extras.js bound its own handler
+    if (btn.dataset.loaded) return;
     btn.dataset.loaded = "1";
     btn.setAttribute("aria-busy", "true");
     try { await loadExtras(); btn.click(); }
@@ -476,5 +491,4 @@ document.querySelectorAll("[data-lazy]").forEach((btn) => {
   }, { capture: true });
 });
 
-initAuth().then((ready) => { if (ready) init(); })
-  .catch((e) => showLogin(`Sign-in failed to load: ${e.message}`));
+initAuth().then(init).catch((e) => alert(`AllBot failed to load: ${e.message}`));

@@ -78,12 +78,7 @@ from a fixed folder instead; `ALLBOT_PORT=8787` pins the port.
   and **no preload script** — the page is the plain AllBot web UI with
   zero Node/Electron surface.
 - In-window navigation is locked to the local server origin; other
-  `https://` links open in your system browser. Clerk sign-in popups
-  (`*.clerk.accounts.dev`, `*.clerk.com`) are allowed as child windows
-  with the same lockdown. If your Clerk instance uses a custom domain,
-  OAuth popups will be pushed to the system browser and may not return
-  to the app — use local/demo mode or add your domain in `main.cjs`
-  (`isClerkUrl`) for now.
-- The server still warns when Clerk is not configured (local/demo
-  mode). On desktop it only listens on `127.0.0.1`, but any local
-  process/user on the machine can reach it, same as `npm start`.
+  `https://` links open in your system browser.
+- There is no sign-in. On desktop the server only listens on
+  `127.0.0.1`, but any local process/user on the machine can reach it,
+  same as `npm start`.

@@ -13,9 +13,6 @@ export function isPrivateIp(ip) {
     (p[0] === 100 && p[1] >= 64 && p[1] <= 127);
 }
 
-/** SSRF guard for user-supplied URLs (browser agent, RSS, webhook, forms).
- *  Blocks loopback/private/link-local/metadata targets. DNS is checked
- *  when using the real fetch; injected test fetches skip DNS only. */
 export async function assertPublicUrl(raw, { resolveDns = true } = {}) {
   let url;
   try { url = new URL(String(raw || "")); } catch { throw new Error("Invalid URL"); }
@@ -42,14 +39,11 @@ const KEEP_ENV = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "L
   "TERM", "TZ", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
   "NODE_PATH", "SSL_CERT_FILE", "SSL_CERT_DIR"]);
 
-/** Environment for provider CLIs: keep what CLIs need to find their own
- *  login, strip AllBot/server secrets so a prompt-injected bot cannot
- *  read them from its own environment. */
 export function cliEnv(botEnv = {}, base = process.env) {
   const out = {};
   for (const [k, v] of Object.entries(base)) {
     if (KEEP_ENV.has(k) || k.startsWith("LC_") || k.startsWith("XDG_")) out[k] = v;
-    else if (!SECRET_ENV.test(k) && !k.startsWith("CLERK_") && !k.startsWith("ALLBOT_") &&
+    else if (!SECRET_ENV.test(k) && !k.startsWith("ALLBOT_") &&
              !k.startsWith("VAPID_")) out[k] = v;
   }
   for (const [k, v] of Object.entries(botEnv || {})) {

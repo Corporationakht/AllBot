@@ -29,7 +29,7 @@ Instead, report it privately through GitHub:
    maintainers.
 2. Include: what the issue is, where it is (file/route), steps to
    reproduce, the impact you believe it has, and the commit you tested.
-3. **Never include real secrets** in a report — no Clerk secret keys,
+3. **Never include real secrets** in a report — no
    `ALLBOT_TOKEN` values, provider tokens, or session cookies. Redact
    them; a description of the shape is enough.
 
@@ -50,8 +50,8 @@ with no details — and a maintainer will arrange a private channel.
 
 Examples of what we want to hear about:
 
-- Bypassing Clerk session verification or the email allowlist
-  (`src/auth.mjs`), or reaching `/api/*` unauthenticated.
+- Bypassing the `ALLBOT_TOKEN` check (`src/auth.mjs`), or reaching
+  `/api/*` without the token when one is set.
 - Command injection through bot prompts, config, or engine arguments
   (the runner must never use a shell).
 - Path traversal or file access outside a bot's workspace/history.
@@ -65,20 +65,19 @@ Examples of what we want to hear about:
   subscription login — its risks are documented in
   [docs/SUBSCRIPTION-LOGIN.md](docs/SUBSCRIPTION-LOGIN.md); it is opt-in
   and not the supported path.
-- Attacks that require already having the user's machine, provider
-  account, or Clerk account.
-- Exposing your own server in local/demo mode without Clerk after the
-  built-in warnings (see [docs/AUTH-CLERK.md](docs/AUTH-CLERK.md)) — but
+- Attacks that require already having the user's machine, or provider
+  account.
+- Exposing your own server without `ALLBOT_TOKEN` after the built-in
+  warning, but
   if the warnings or defaults themselves are misleading, that *is* in
   scope.
-- Vulnerabilities in the provider CLIs or Clerk themselves — report
+- Vulnerabilities in the provider CLIs themselves — report
   those to the respective vendor.
 
 ## Safe deployment reminders
 
 - Keep the default `127.0.0.1` bind; expose only behind a reverse
-  proxy/tunnel with Clerk sign-in **and** an email allowlist
-  (`ALLBOT_ALLOWED_EMAILS`), or a long random legacy `ALLBOT_TOKEN`.
+  proxy/tunnel with a long random `ALLBOT_TOKEN`.
 - Secrets live in the environment / `.env` (git-ignored), never in the
   repo. See [CONTRIBUTING.md](CONTRIBUTING.md#secrets-never-commit-them).
 - Provider credentials stay inside each official CLI; AllBot never reads

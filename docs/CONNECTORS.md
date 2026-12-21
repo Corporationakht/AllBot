@@ -153,8 +153,7 @@ atau memanggil API AllBot dengan tokenmu). Syarat minimal penerima:
 - **Balas cepat, proses belakangan:** akui penerimaan (2xx) segera,
   kerjakan isinya async supaya pengirim tidak timeout dan mengulang.
 - **Jangan membuka AllBot langsung ke internet** demi webhook: AllBot
-  tetap di belakang Clerk/allowlist + HTTPS (lihat
-  [AUTH-CLERK.md](AUTH-CLERK.md)); penerima webhook adalah pintu terpisah
+  tetap di belakang `ALLBOT_TOKEN` + HTTPS; penerima webhook adalah pintu terpisah
   yang hanya menerima kejadian bertanda tangan valid.
 
 Payload webhook adalah data tak tepercaya: jangan biarkan isinya menjadi
@@ -179,9 +178,8 @@ Riset/Konten).
 
 Dua hal berbeda yang sering tertukar:
 
-1. **Login AllBot dengan Google** (lewat Clerk) hanya membuktikan kamu
-   pemilik AllBot-mu. Itu **tidak** memberi bot akses ke Gmail/Drive/
-   Calendar-mu.
+1. **Membuka AllBot** tidak memberi bot akses ke Gmail/Drive/
+   Calendar-mu. AllBot sendiri tidak punya login Google.
 2. **Akses API Google** butuh OAuth 2.0 tersendiri: buat project di
    Google Cloud Console, aktifkan API yang dibutuhkan, buat OAuth client,
    lalu setujui scope-nya sekali lewat browser sebagai akunmu. Skrip di

@@ -13,5 +13,5 @@ chown -R allbot:allbot /opt/allbot
 cp "$(dirname "$0")/allbot.service" /etc/systemd/system/allbot.service
 systemctl daemon-reload
 systemctl enable --now allbot
-echo "AllBot on http://127.0.0.1:8787 — set CLERK_PUBLISHABLE_KEY + ALLBOT_ALLOWED_EMAILS (docs/AUTH-CLERK.md), then put it behind HTTPS/tunnel."
+echo "AllBot on http://127.0.0.1:8787 — set ALLBOT_TOKEN, then put it behind HTTPS/tunnel."
 echo "Next: sudo -u allbot -i, then sign in to each engine CLI you use."

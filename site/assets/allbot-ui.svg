@@ -96,7 +96,7 @@
 <text x="970" y="410" font-size="11.5" class="muted">Local estimate only — not provider quota.</text>
 <rect x="956" y="434" width="308" height="104" rx="12" fill="#fff" stroke="#e5e5ee"/>
 <text x="970" y="458" font-size="13.5" font-weight="700">🔄 Sync</text>
-<text x="970" y="480" font-size="12.5">Mode: clerk · 2 bots</text>
+<text x="970" y="480" font-size="12.5">Mode: local · 2 bots</text>
 <text x="970" y="504" font-size="12.5">Devices: Phone · Laptop</text>
 <text x="970" y="526" font-size="11.5" class="muted">Same account + your server = same data.</text>
 <rect x="956" y="550" width="308" height="104" rx="12" fill="#fff" stroke="#e5e5ee"/>

@@ -28,7 +28,7 @@ English or Bahasa Indonesia are both fine.
 - How you run it: <!-- local machine / VPS / Docker / APK (experimental) -->
 - OS + Node.js version (`node --version`):
 - Browser / phone (if UI-related):
-- Sign-in mode: <!-- Clerk / legacy ALLBOT_TOKEN / local demo mode -->
+- Sign-in mode: <!-- ALLBOT_TOKEN / local mode -->
 - Engine + bot involved (if chat-related): <!-- e.g. claude-code, codex, mock -->
 - Engine CLI version (`claude --version`, etc., if relevant):
 
